@@ -12,8 +12,8 @@ Obiettivo: far rivivere l'atmosfera e le meccaniche di quel tipo di gioco (avanz
 - Tre o quattro livelli, ognuno con bivi e ostacoli diversi (scelta mia).
 - **Vista 3D da dietro Giangallo**, con la strada che corre verso l'orizzonte e i bivi che si aprono davanti (richiesta dell'utente dopo la prima versione 2D di profilo). Grafica low-poly a facce piatte, tutta generata da codice.
 - **Indizio ai bivi:** sulla strada sbagliata compare una volpe (richiesta dell'utente). Il tempo massimo per scegliere è 4, 3,5 e 3 secondi nei tre livelli; il tempo scaduto vale come scelta sbagliata.
-- **Palette fornita dall'utente** (solo i colori, non altri elementi): azzurro #5f96c1, rosso-arancio #ff4628, giallo crema #f8e099, grigio chiaro #cac9c8, ocra #c9ae62, blu notte #34275d. Il verde di prato e alberi resta fuori palette.
-- Aspetto e atmosfera anni 90: grafica lo-fi, morbida e un po' ruvida, **non pixel art spinta** (richiesta dell'utente). Cornice "da gioco in tv" e punteggio in stile torneo.
+- **Nice to have, non vincolante** (precisazione dell'utente): la palette fornita dall'utente (azzurro #5f96c1, rosso-arancio #ff4628, giallo crema #f8e099, grigio chiaro #cac9c8, ocra #c9ae62, blu notte #34275d) e l'aspetto anni 90 (grafica lo-fi, morbida e un po' ruvida, non pixel art spinta; cornice "da gioco in tv"). Si possono seguire quando aiutano, ma non limitano le scelte grafiche, per esempio per i nuovi scenari.
+- Punteggio in stile torneo.
 - Gioco per uso privato: l'utente e i suoi amici, non pubblicato per il pubblico (risposta dell'utente).
 - Tono leggero e un po' comico (scelta mia).
 

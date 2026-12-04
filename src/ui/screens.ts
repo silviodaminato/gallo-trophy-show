@@ -1,4 +1,4 @@
-import { DEFAULT_NAME, MAX_NAME_LENGTH, addEntry, formatLeaderboardRow, loadLeaderboard, sanitizeName, type Entry } from '../logic/leaderboard';
+import { DEFAULT_NAME, addEntry, formatLeaderboardRow, loadLeaderboard, sanitizeName, type Entry } from '../logic/leaderboard';
 import { LEVELS } from '../logic/levels';
 import { createWorld } from '../render/world';
 
@@ -115,7 +115,6 @@ export function showGameOver(container: HTMLElement, r: { score: number; won: bo
   label.textContent = 'Il tuo nome per la classifica:';
   const input = document.createElement('input');
   input.type = 'text';
-  input.maxLength = MAX_NAME_LENGTH;
   input.value = DEFAULT_NAME;
   input.autocomplete = 'off';
   input.setAttribute('aria-label', 'Il tuo nome');
@@ -136,9 +135,11 @@ export function showGameOver(container: HTMLElement, r: { score: number; won: bo
     const title = box(content, 'font-weight:bold;font-size:clamp(18px,4vmin,28px);');
     title.textContent = 'CLASSIFICA';
     const rows = box(content, `font-family:monospace;white-space:pre;font-size:clamp(14px,3.2vmin,24px);line-height:1.35;`);
-    list.slice(0, 5).forEach((e, i) => {
+    const shown = list.slice(0, 5);
+    const nameWidth = Math.max(...shown.map(e => e.name.length));
+    shown.forEach((e, i) => {
       const row = box(rows, i === mine ? 'color:#ff4628;font-weight:bold;' : '');
-      row.textContent = formatLeaderboardRow(i, e);
+      row.textContent = formatLeaderboardRow(i, e, nameWidth);
     });
     const again = button(content, 'RIGIOCA', '#ff4628', () => replay());
     again.disabled = true;

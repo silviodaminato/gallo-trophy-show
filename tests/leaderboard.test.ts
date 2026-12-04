@@ -37,8 +37,8 @@ describe('leaderboard', () => {
 });
 
 describe('sanitizeName', () => {
-  test('taglia a 8 caratteri e mette in maiuscolo', () => {
-    expect(sanitizeName('giangallo il grande')).toBe('GIANGALL');
+  test('mette in maiuscolo e non taglia i nomi lunghi', () => {
+    expect(sanitizeName('giangallo il grande')).toBe('GIANGALLOILGRANDE');
   });
   test('nome vuoto o solo spazi diventa GALLO', () => {
     expect(sanitizeName('   ')).toBe('GALLO');
@@ -51,10 +51,10 @@ describe('sanitizeName', () => {
 });
 
 describe('formatLeaderboardRow', () => {
-  test('allinea posizione, nome a 8 caratteri e punteggio a 5 cifre', () => {
-    expect(formatLeaderboardRow(0, { name: 'GALLO', score: 60, date: 'x' })).toBe('1.  GALLO' + ' '.repeat(8) + '60');
+  test('allinea posizione, nome alla larghezza data e punteggio a 5 cifre', () => {
+    expect(formatLeaderboardRow(0, { name: 'GALLO', score: 60, date: 'x' }, 8)).toBe('1.  GALLO' + ' '.repeat(8) + '60');
   });
-  test('un nome lungo 8 caratteri non viene tagliato', () => {
-    expect(formatLeaderboardRow(1, { name: 'GIANGALL', score: 1950, date: 'x' })).toBe('2.  GIANGALL' + ' '.repeat(3) + '1950');
+  test('un nome più lungo della larghezza data non viene tagliato', () => {
+    expect(formatLeaderboardRow(1, { name: 'GIANGALLOILGRANDE', score: 1950, date: 'x' }, 8)).toBe('2.  GIANGALLOILGRANDE' + ' '.repeat(3) + '1950');
   });
 });

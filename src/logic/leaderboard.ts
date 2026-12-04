@@ -44,18 +44,16 @@ export function addEntry(entry: Entry, storage: WriteStorage | undefined = defau
 }
 
 export const DEFAULT_NAME = 'GALLO';
-export const MAX_NAME_LENGTH = 8;
 
-/** Nome per la classifica: maiuscolo, solo lettere e numeri, massimo 8 caratteri, GALLO se vuoto. */
+/** Leaderboard name: uppercase, letters and digits only, GALLO if empty. */
 export function sanitizeName(raw: string): string {
   const clean = Array.from(raw.toUpperCase())
     .filter(ch => /[\p{L}\p{N}]/u.test(ch))
-    .slice(0, MAX_NAME_LENGTH)
     .join('');
   return clean || DEFAULT_NAME;
 }
 
-/** Riga di classifica allineata per un carattere a larghezza fissa: "1.  GALLO         60". */
-export function formatLeaderboardRow(index: number, e: Entry): string {
-  return `${index + 1}.  ${e.name.padEnd(MAX_NAME_LENGTH, ' ')}  ${String(e.score).padStart(5, ' ')}`;
+/** Leaderboard row aligned for a monospace font; names are padded to `nameWidth`: "1.  GALLO     60". */
+export function formatLeaderboardRow(index: number, e: Entry, nameWidth = e.name.length): string {
+  return `${index + 1}.  ${e.name.padEnd(nameWidth, ' ')}  ${String(e.score).padStart(5, ' ')}`;
 }

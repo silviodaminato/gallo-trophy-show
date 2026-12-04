@@ -3,6 +3,7 @@ import { otherChoice, type Choice, type Level } from '../logic/levels';
 import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
+import { THEMES, themeFor, type Obstacle, type Theme } from './themes';
 import { COLORS, animateRooster, createFox, createHen, createRooster, featherPiece, flat, smooth } from './rooster';
 
 export type World = {
@@ -36,12 +37,16 @@ export type WorldOptions = { onContextLost?: () => void };
 
 type Item = { mesh: THREE.Object3D; meters: number; done: boolean };
 
-const SKY = 0x5f96c1;
 const ROAD_WIDTH = 5;
 const SCENERY_SPACING = 9;
 const SCENERY_SLOTS = 14;
 const STRIPE_SPACING = 6;
 const STRIPE_SLOTS = 20;
+const LANTERN_SPACING = 12;
+const LANTERN_SLOTS = 9;
+const LANTERN_X = 3.4;
+const LEAF_COUNT = 40;
+const STAR_COUNT = 140;
 
 /** Numero pseudo-casuale ma fisso tra 0 e 1, per piazzare gli alberi sempre allo stesso modo. */
 function hash(n: number): number {
@@ -84,6 +89,7 @@ function makeTree(seed: number): THREE.Group {
   const greens = [0x4f7a32, 0x5e8a3a, 0x6c9a44];
   [[1.35, 1.5, 1.7], [1.15, 1.45, 2.4], [0.95, 1.4, 3.1], [0.7, 1.3, 3.75], [0.42, 1.1, 4.3]].forEach(([r, h, y], i) => {
     const tier = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18), flat(greens[(i + seed) % 3]));
+    tier.userData.shade = (i + seed) % 3;
     tier.position.y = y;
     tier.rotation.y = hash(seed + i) * Math.PI;
     tier.castShadow = true;
@@ -92,6 +98,7 @@ function makeTree(seed: number): THREE.Group {
   // cespugli, ciuffi d'erba e fiori attorno al piede
   for (let i = 0; i < 4; i++) {
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.4 + hash(seed + i * 9) * 0.3, 12, 9), flat(greens[(i + 1) % 3]));
+    bush.userData.shade = (i + 1) % 3;
     bush.scale.y = 0.65;
     const a = hash(seed * 3 + i) * Math.PI * 2;
     bush.position.set(Math.cos(a) * 1.5, 0.2, Math.sin(a) * 1.5);
@@ -104,6 +111,7 @@ function makeTree(seed: number): THREE.Group {
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.4, 5), flat(0x6c9a44));
+    blade.userData.shade = 2;
     blade.position.set(x, 0.2, z);
     t.add(blade);
     if (i % 3 === 0) {
@@ -113,6 +121,56 @@ function makeTree(seed: number): THREE.Group {
     }
   }
   return t;
+}
+
+function makePumpkin(): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), flat(0xe8731a));
+  body.scale.set(1.25, 0.85, 1.1);
+  body.position.y = 0.2;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.28, 6), flat(0x5e8a3a));
+  stem.position.y = 0.9;
+  g.add(body, stem);
+  return g;
+}
+
+function makeLantern(): THREE.Group {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), flat(0x2a2a3a));
+  pole.position.y = 1.3;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: COLORS.cream }));
+  bulb.position.y = 2.7;
+  // fake glow: a bigger translucent sphere, cheaper than a real point light on phones
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.6, 10, 8),
+    new THREE.MeshBasicMaterial({ color: COLORS.cream, transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  halo.position.y = 2.7;
+  g.add(pole, bulb, halo);
+  return g;
+}
+
+/** Moon and stars, placed far away in the part of the sky the game camera looks at. */
+function makeNightSky(): THREE.Group {
+  const g = new THREE.Group();
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 14), new THREE.MeshBasicMaterial({ color: COLORS.cream, fog: false }));
+  moon.position.set(-38, 38, -150);
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(10, 20, 14),
+    new THREE.MeshBasicMaterial({ color: COLORS.cream, fog: false, transparent: true, opacity: 0.16, depthWrite: false }),
+  );
+  glow.position.copy(moon.position);
+  const positions: number[] = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const az = (hash(i * 1.3) - 0.5) * 2.2;
+    const el = 0.03 + hash(i * 2.9) * 0.55;
+    positions.push(300 * Math.sin(az) * Math.cos(el), 300 * Math.sin(el), -300 * Math.cos(az) * Math.cos(el));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6d6, size: 2.2, sizeAttenuation: false, fog: false }));
+  g.add(moon, glow, stars);
+  return g;
 }
 
 export function createWorld(container: HTMLElement, options: WorldOptions = {}): World {
@@ -131,9 +189,12 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 35, 115);
-  scene.add(new THREE.HemisphereLight(0xfff3d6, 0x6b8a3e, 1.15));
+  const background = new THREE.Color();
+  const fog = new THREE.Fog(0, 1, 2);
+  scene.background = background;
+  scene.fog = fog;
+  const hemi = new THREE.HemisphereLight();
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.1);
   sun.position.set(-6, 14, 8);
   sun.castShadow = true;
@@ -154,8 +215,8 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   };
   placeCamera(GAME_CAMERA);
 
-  const grassTex = noiseTexture('#7a9a4a', ['#6b8c3e', '#8aab55', '#5f8035'], 100, 125);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 500), new THREE.MeshLambertMaterial({ map: grassTex }));
+  const groundMat = new THREE.MeshLambertMaterial();
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 500), groundMat);
   ground.receiveShadow = true;
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, -0.01, -200);
@@ -186,6 +247,20 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     const t = makeTree(i + 1);
     scene.add(t);
     return t;
+  });
+
+  const nightSky = makeNightSky();
+  scene.add(nightSky);
+  const lanterns: THREE.Group[] = Array.from({ length: LANTERN_SLOTS }, () => {
+    const l = makeLantern();
+    scene.add(l);
+    return l;
+  });
+  const leafColors = [0xd9541e, 0xe8892b, 0xf2b43a];
+  const leaves: THREE.Mesh[] = Array.from({ length: LEAF_COUNT }, (_, i) => {
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshBasicMaterial({ color: leafColors[i % 3], side: THREE.DoubleSide }));
+    scene.add(leaf);
+    return leaf;
   });
 
   // bivio: la strada si apre in due rami
@@ -242,6 +317,36 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     m.scale.y = 1.5;
     return m;
   };
+  let theme: Theme | null = null;
+  let obstacleKind: Obstacle = 'rock';
+  const applyTheme = (t: Theme) => {
+    if (t === theme) return;
+    theme = t;
+    background.setHex(t.sky);
+    fog.color.setHex(t.sky);
+    fog.near = t.fogNear;
+    fog.far = t.fogFar;
+    hemi.color.setHex(t.hemiSky);
+    hemi.groundColor.setHex(t.hemiGround);
+    hemi.intensity = t.hemiIntensity;
+    sun.color.setHex(t.sunColor);
+    sun.intensity = t.sunIntensity;
+    groundMat.map?.dispose();
+    groundMat.map = noiseTexture(t.ground.base, t.ground.spots, 100, 125);
+    groundMat.needsUpdate = true;
+    for (const tree of trees) {
+      tree.traverse(o => {
+        if (o instanceof THREE.Mesh && o.userData.shade !== undefined) (o.material as THREE.MeshLambertMaterial).color.setHex(t.foliage[o.userData.shade as number]);
+      });
+    }
+    obstacleKind = t.obstacle;
+    nightSky.visible = t.moon;
+    for (const l of lanterns) l.visible = t.lanterns;
+    for (const leaf of leaves) leaf.visible = t.leaves;
+  };
+  applyTheme(THEMES[0]);
+
+  const makeObstacle = () => (obstacleKind === 'pumpkin' ? makePumpkin() : makeRock());
   const makeRock = () => {
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), flat(COLORS.grey));
     m.scale.set(1.2, 0.8, 1);
@@ -286,10 +391,19 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       tree.position.set(side * (5 + hash(idx + 7) * 5), 0, itemZ(idx * SCENERY_SPACING, position));
       tree.scale.setScalar(0.8 + hash(idx + 3) * 0.8);
     }
+    if (theme?.lanterns) {
+      const lBase = Math.floor(position / LANTERN_SPACING) - 1;
+      for (let k = 0; k < LANTERN_SLOTS; k++) {
+        const idx = lBase + k;
+        const slot = ((idx % LANTERN_SLOTS) + LANTERN_SLOTS) % LANTERN_SLOTS;
+        lanterns[slot].position.set(idx % 2 === 0 ? -LANTERN_X : LANTERN_X, 0, itemZ(idx * LANTERN_SPACING, position));
+      }
+    }
   };
 
   return {
     loadLevel(level: Level) {
+      applyTheme(themeFor(level.id));
       clearItems();
       items.corn = level.corn.map(m => {
         const mesh = makeCorn();
@@ -297,7 +411,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
         return { mesh, meters: m, done: false };
       });
       items.obstacle = level.obstacles.map(m => {
-        const mesh = makeRock();
+        const mesh = makeObstacle();
         scene.add(mesh);
         return { mesh, meters: m, done: false };
       });
@@ -391,6 +505,13 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       }
       animateRooster(rooster, timeMs, running && rooster.position.y === 0, jumpProgress, pirouette);
       for (const it of items.corn) it.mesh.rotation.y = timeMs * 0.003;
+      if (theme?.leaves) {
+        leaves.forEach((leaf, i) => {
+          const t = (timeMs / (7000 + hash(i) * 5000) + hash(i * 2.1)) % 1;
+          leaf.position.set(-9 + hash(i * 3.3) * 18 + Math.sin(timeMs * 0.0011 + i) * 0.6, 8 - t * 8.2, 1 - hash(i * 5.7) * 22);
+          leaf.rotation.set(timeMs * 0.002 + i, timeMs * 0.0013 + i * 2, timeMs * 0.0017);
+        });
+      }
       if (bossMode === 'in') fox.position.x += (-1.8 - fox.position.x) * Math.min(1, dt * 0.004);
       if (bossMode === 'out') fox.position.x += (-45 - fox.position.x) * Math.min(1, dt * 0.004);
       if (forkGroup.visible) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.005)) * 0.08;
