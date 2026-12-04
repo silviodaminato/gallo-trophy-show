@@ -37,8 +37,13 @@ export function createHud(container: HTMLElement): Hud {
   const score = el('div', `${TEXT}position:absolute;right:3.2%;top:3.4%;font-size:clamp(14px,2.6vmin,24px);`, root, 'score');
   const eggsBox = el('div', 'position:absolute;right:3.2%;top:3.4%;margin-top:clamp(24px,4.2vmin,40px);display:flex;gap:6px;', root, 'eggs');
 
-  const hint = el('div', `${TEXT}position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(14px,2.8vmin,26px);display:none;`, root, 'hint');
-  hint.textContent = 'Evita la strada con la volpe! Tocca a sinistra o a destra, o usa le frecce';
+  // fork choice: two big arrows, one on each side
+  const hint = el('div', 'position:absolute;left:0;right:0;top:0;bottom:0;display:none;', root, 'hint');
+  for (const side of ['left', 'right'] as const) {
+    const arrow = el('div', `position:absolute;${side}:5%;bottom:16%;width:clamp(64px,16vmin,130px);height:clamp(64px,16vmin,130px);`, hint, `arrow-${side}`);
+    const points = side === 'left' ? '70,10 20,50 70,90 70,65 92,65 92,35 70,35' : '30,10 80,50 30,90 30,65 8,65 8,35 30,35';
+    arrow.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="${points}" fill="#f8e099" stroke="#34275d" stroke-width="6" stroke-linejoin="round"/></svg>`;
+  }
 
   const banner = el('div', `${TEXT}position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(26px,6.5vmin,56px);opacity:0;transition:opacity .25s;`, root, 'banner');
 
