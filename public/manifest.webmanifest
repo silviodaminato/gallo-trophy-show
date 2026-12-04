@@ -1,0 +1,17 @@
+{
+  "name": "Gallo Trophy Show",
+  "short_name": "Gallo Trophy",
+  "description": "Corri con Giangallo, scegli la strada giusta e salva la gallina.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b1410",
+  "theme_color": "#34275d",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
