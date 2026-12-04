@@ -120,6 +120,7 @@ export function startPlay(opts: PlayOptions): () => void {
     world.hideBoss();
     world.hideFork();
     world.loadLevel(level);
+    world.announceFork(level.forks[forkIndex]?.atMeters ?? null);
     world.setPosition(position);
     cornDone.forEach((d, i) => d && world.markDone('corn', i));
     obstacleDone.forEach((d, i) => d && world.markDone('obstacle', i));
@@ -217,6 +218,7 @@ export function startPlay(opts: PlayOptions): () => void {
     gate.close();
     currentForkMs = fork.timeLimitMs;
     round = createForkRound(fork, onForkResolved);
+    world.announceFork(position);
     world.showFork(fork.good);
     hud.showForkLabels(true);
     gate.open(c => round?.choose(c));
@@ -239,10 +241,8 @@ export function startPlay(opts: PlayOptions): () => void {
     if (o.result === 'good') {
       state = addScore(state, 50);
       synth.play('good');
-      hud.flash('GIUSTA!');
     } else {
       synth.play('bad');
-      hud.flash(o.timedOut ? 'TEMPO!' : 'SBAGLIATA!');
       damage(true);
     }
     hud.setScore(state.score);
@@ -252,6 +252,7 @@ export function startPlay(opts: PlayOptions): () => void {
       continueBoss();
     } else {
       forkIndex += 1;
+      world.announceFork(level.forks[forkIndex]?.atMeters ?? null);
       enterRun();
     }
   }

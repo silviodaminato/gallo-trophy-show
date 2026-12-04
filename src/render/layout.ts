@@ -19,39 +19,32 @@ export function branchDirection(choice: Choice): -1 | 1 {
   return choice === 'left' ? -1 : 1;
 }
 
-/** Dove la strada si divide in due rami (z negativa = davanti al gallo). */
-export const FORK_START_Z = -14;
 /** Angolo di apertura dei due rami, in radianti. */
-export const BRANCH_ANGLE = 0.5;
+export const BRANCH_ANGLE = 0.3;
 
-/** Punto sul ramo `choice`, a `alongMeters` metri dall'inizio del bivio. */
+/** Punto sul ramo `choice`, a `alongMeters` metri dall'incrocio (che sta nell'origine). */
 export function branchPoint(choice: Choice, alongMeters: number): { x: number; z: number } {
   const dir = branchDirection(choice);
   return {
     x: dir * Math.sin(BRANCH_ANGLE) * alongMeters,
-    z: FORK_START_Z - Math.cos(BRANCH_ANGLE) * alongMeters,
+    z: -Math.cos(BRANCH_ANGLE) * alongMeters,
   };
 }
 
 /** How far along the wrong branch the fox starts running at a fork, in meters. */
-const FOX_START_ALONG = 30;
-/** Where the fox stops when time runs out: right in front of the rooster. */
-const FOX_STOP_Z = -2.2;
+const FOX_START_ALONG = 60;
+/** Where the fox stops when time runs out: on the wrong branch, right beside the rooster. */
+const FOX_STOP_ALONG = 2.2;
 
 /**
- * The fox that stands for the fork timer: it runs down the wrong branch, then along the road
- * toward the rooster. `remaining01` is the time left (1 at the start, 0 when it runs out);
- * `heading` is the rotation around y for a model that faces +z.
+ * The fox that stands for the fork timer: the rooster is already at the junction and the fox runs
+ * down the wrong branch toward it. `remaining01` is the time left (1 at the start, 0 when it runs
+ * out); `heading` is the rotation around y for a model that faces +z.
  */
 export function foxApproach(wrongSide: Choice, remaining01: number): { x: number; z: number; heading: number } {
   const r = Math.min(1, Math.max(0, remaining01));
-  const roadLength = FOX_STOP_Z - FORK_START_Z;
-  const traveled = (1 - r) * (FOX_START_ALONG + roadLength);
-  if (traveled < FOX_START_ALONG) {
-    const p = branchPoint(wrongSide, FOX_START_ALONG - traveled);
-    return { x: p.x, z: p.z, heading: Math.atan2(-branchDirection(wrongSide) * Math.sin(BRANCH_ANGLE), Math.cos(BRANCH_ANGLE)) };
-  }
-  return { x: 0, z: FORK_START_Z + (traveled - FOX_START_ALONG), heading: 0 };
+  const p = branchPoint(wrongSide, FOX_STOP_ALONG + r * (FOX_START_ALONG - FOX_STOP_ALONG));
+  return { x: p.x, z: p.z, heading: Math.atan2(-branchDirection(wrongSide) * Math.sin(BRANCH_ANGLE), Math.cos(BRANCH_ANGLE)) };
 }
 
 type Vec3 = { x: number; y: number; z: number };

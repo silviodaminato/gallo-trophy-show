@@ -17,8 +17,8 @@ describe('levels', () => {
     for (const l of LEVELS) expect(l.boss).toHaveLength(3);
   });
 
-  test('timer dei bivi: 4000, 3500, 3000 ms nei tre livelli', () => {
-    expect(LEVELS.map(l => l.forks[0].timeLimitMs)).toEqual([4000, 3500, 3000]);
+  test('timer dei bivi: 3000, 2000, 1000 ms nei tre livelli', () => {
+    expect(LEVELS.map(l => l.forks[0].timeLimitMs)).toEqual([3000, 2000, 1000]);
   });
 
   test('ogni livello dura tra 2 e 3 minuti a velocità costante', () => {
@@ -85,10 +85,10 @@ describe('buildLevels: bivi frequenti e direzione casuale', () => {
     const seen = new Set(Array.from({ length: 8 }, () => buildLevels().map(l => l.forks.map(f => f.good).join('')).join('|')));
     expect(seen.size).toBeGreaterThan(1);
   });
-  test('restano validi: tre livelli, tre bivi per il boss, timer 4000/3500/3000, ostacoli lontani dai bivi', () => {
+  test('restano validi: tre livelli, tre bivi per il boss, timer 3000/2000/1000, ostacoli lontani dai bivi', () => {
     const levels = buildLevels(makeRand(3));
     expect(levels).toHaveLength(3);
-    expect(levels.map(l => l.forks[0].timeLimitMs)).toEqual([4000, 3500, 3000]);
+    expect(levels.map(l => l.forks[0].timeLimitMs)).toEqual([3000, 2000, 1000]);
     for (const l of levels) {
       expect(l.boss).toHaveLength(3);
       for (const p of [...l.obstacles, ...l.corn]) for (const f of l.forks) expect(Math.abs(p - f.atMeters)).toBeGreaterThanOrEqual(5);

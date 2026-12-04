@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, introDurationMs, DEFAULT_RIG, stepRig, rigPose } from '../src/render/layout';
+import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, introDurationMs, DEFAULT_RIG, stepRig, rigPose } from '../src/render/layout';
 
 describe('layout', () => {
   test('itemZ: davanti è negativo, dietro è positivo', () => {
@@ -25,7 +25,7 @@ describe('branchPoint', () => {
   test('un punto sul ramo destro sta a destra e davanti all\'inizio del bivio', () => {
     const p = branchPoint('right', 10);
     expect(p.x).toBeCloseTo(Math.sin(BRANCH_ANGLE) * 10);
-    expect(p.z).toBeCloseTo(FORK_START_Z - Math.cos(BRANCH_ANGLE) * 10);
+    expect(p.z).toBeCloseTo(-Math.cos(BRANCH_ANGLE) * 10);
   });
   test('il ramo sinistro è lo specchio di quello destro', () => {
     const l = branchPoint('left', 10);
@@ -36,7 +36,7 @@ describe('branchPoint', () => {
   test('a distanza zero coincide con l\'inizio del bivio', () => {
     const p = branchPoint('left', 0);
     expect(p.x).toBeCloseTo(0);
-    expect(p.z).toBeCloseTo(FORK_START_Z);
+    expect(p.z).toBeCloseTo(0);
   });
 
   describe('orbitPose (giro a 360° prima della partita)', () => {
@@ -149,22 +149,23 @@ describe('foxApproach', () => {
   test('all\'inizio la volpe è lontana sul ramo sbagliato, dal lato giusto', () => {
     const right = foxApproach('right', 1);
     expect(right.x).toBeGreaterThan(5);
-    expect(right.z).toBeLessThan(FORK_START_Z);
+    expect(right.z).toBeLessThan(-14);
     expect(foxApproach('left', 1).x).toBeCloseTo(-right.x);
   });
-  test('a tempo scaduto è sulla strada, davanti al gallo, rivolta verso la telecamera', () => {
+  test('a tempo scaduto è sul ramo sbagliato, accanto al gallo che sta all\'incrocio', () => {
     const p = foxApproach('left', 0);
-    expect(p.x).toBeCloseTo(0);
-    expect(p.z).toBeGreaterThan(FORK_START_Z);
+    expect(p.x).toBeLessThan(0);
+    expect(Math.abs(p.x)).toBeLessThan(2);
     expect(p.z).toBeLessThan(0);
-    expect(p.heading).toBe(0);
+    expect(p.z).toBeGreaterThan(-3);
   });
-  test('si avvicina senza mai tornare indietro mentre il tempo cala', () => {
+  test('sta sempre sul ramo sbagliato e si avvicina senza mai tornare indietro', () => {
     let lastZ = -Infinity;
     for (let r = 1; r >= 0; r -= 0.05) {
-      const z = foxApproach('right', r).z;
-      expect(z).toBeGreaterThanOrEqual(lastZ - 1e-9);
-      lastZ = z;
+      const p = foxApproach('right', r);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.z).toBeGreaterThanOrEqual(lastZ - 1e-9);
+      lastZ = p.z;
     }
   });
   test('sul ramo guarda verso il gallo, cioè verso l\'interno della strada', () => {
@@ -173,6 +174,7 @@ describe('foxApproach', () => {
   });
   test('valori fuori da 0..1 vengono limitati', () => {
     expect(foxApproach('left', 5)).toEqual(foxApproach('left', 1));
-    expect(foxApproach('left', -1)).toEqual(foxApproach('left', 0));
+    expect(foxApproach('left', -5)).toEqual(foxApproach('left', 0));
+    expect(branchDirection('right')).toBe(1);
   });
 });

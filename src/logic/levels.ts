@@ -49,9 +49,9 @@ function makeLevel(id: number, lengthMeters: number, forkCount: number, timeLimi
  */
 export function buildLevels(rand: () => number = Math.random): Level[] {
   return [
-    makeLevel(1, 800, 14, 4000, rand),
-    makeLevel(2, 900, 16, 3500, rand),
-    makeLevel(3, 1000, 18, 3000, rand),
+    makeLevel(1, 800, 14, 3000, rand),
+    makeLevel(2, 900, 16, 2000, rand),
+    makeLevel(3, 1000, 18, 1000, rand),
   ];
 }
 

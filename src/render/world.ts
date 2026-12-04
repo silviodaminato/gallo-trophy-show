@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { otherChoice, type Choice, type Level } from '../logic/levels';
-import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
+import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
 import { THEMES, themeFor, type Obstacle, type Theme } from './themes';
@@ -20,7 +20,9 @@ export type World = {
   setJumpProgress(p01: number): void;
   setRunning(running: boolean): void;
   markDone(kind: 'corn' | 'obstacle', index: number): void;
-  /** Apre il bivio; `good` è il lato giusto: sull'altro compare una volpe. */
+  /** Draws the junction at `forkMeters` along the road while it is ahead (`null`: no junction, plain road). */
+  announceFork(forkMeters: number | null): void;
+  /** Il gallo è all'incrocio: `good` è il lato giusto, sull'altro compare una volpe. */
   showFork(good: Choice): void;
   /** Time left at the fork (1 at the start, 0 when out): the fox runs toward the rooster as it drops. */
   setForkProgress(remaining01: number): void;
@@ -228,14 +230,17 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
 
   const roadTex = noiseTexture('#cac9c8', ['#b5b3b0', '#dedcd9', '#a29f9a'], 2, 40);
   const roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
-  const nearRoad = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.04, 20), roadMat);
-  nearRoad.position.set(0, 0, (6 + FORK_START_Z) / 2);
-  const farLength = 220;
-  const farRoad = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.04, farLength), roadMat);
-  farRoad.position.set(0, 0, FORK_START_Z - farLength / 2);
-  nearRoad.receiveShadow = true;
-  farRoad.receiveShadow = true;
-  scene.add(nearRoad, farRoad);
+  const ROAD_BACK_Z = 6;
+  const ROAD_LENGTH = 240;
+  const road = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.04, 1), roadMat);
+  road.receiveShadow = true;
+  scene.add(road);
+  /** Puts the front end of the straight road at `frontZ`. */
+  const setRoadFront = (frontZ: number) => {
+    road.scale.z = ROAD_BACK_Z - frontZ;
+    road.position.set(0, 0, (ROAD_BACK_Z + frontZ) / 2);
+  };
+  setRoadFront(ROAD_BACK_Z - ROAD_LENGTH);
 
   const rooster = createRooster();
   rooster.traverse(o => { o.castShadow = true; });
@@ -267,7 +272,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     return leaf;
   });
 
-  // bivio: la strada si apre in due rami
+  // junction: the road opens into two branches, drawn at the fork's distance while the rooster runs up to it
   const forkGroup = new THREE.Group();
   forkGroup.visible = false;
   for (const choice of ['left', 'right'] as Choice[]) {
@@ -279,11 +284,12 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     branch.position.set(mid.x, 0.005, mid.z);
     forkGroup.add(branch);
   }
-  // la volpe che segnala la strada sbagliata
+  scene.add(forkGroup);
+  // la volpe che segnala la strada sbagliata, e fa da timer finché il gallo è all'incrocio
   const trapFox = createFox();
   trapFox.scale.setScalar(2);
-  forkGroup.add(trapFox);
-  scene.add(forkGroup);
+  trapFox.visible = false;
+  scene.add(trapFox);
 
   const fox = createFox();
   const hen = createHen();
@@ -295,6 +301,8 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   fox.visible = false;
   scene.add(fox, hen);
   let wrongSide: Choice = 'left';
+  let forkAtMeters: number | null = null;
+  let forkOpen = false;
   let bossMode: 'hidden' | 'in' | 'out' = 'hidden';
   let jumpProgress = 0;
   const boom = new THREE.Group();
@@ -374,7 +382,22 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   const onWindowResize = () => resize();
   window.addEventListener('resize', onWindowResize);
 
+  const FORK_VIEW_METERS = 50;
+  let junctionShown = false;
+  let junctionZ = 0;
+  /** Shows the junction while it is ahead, and ends the straight road where the branches start. */
+  const placeJunction = () => {
+    const ahead = forkAtMeters === null ? Infinity : forkAtMeters - position;
+    junctionShown = ahead >= -0.001 && ahead <= FORK_VIEW_METERS;
+    junctionZ = junctionShown ? -ahead : 0;
+    forkGroup.visible = junctionShown;
+    forkGroup.position.z = junctionZ;
+    // during the boss fight the road stays under the fox and the hen
+    setRoadFront(junctionShown && bossMode === 'hidden' ? junctionZ : ROAD_BACK_Z - ROAD_LENGTH);
+  };
+
   const layout = () => {
+    placeJunction();
     for (const it of items.corn) {
       it.mesh.position.set(0, 0.95, itemZ(it.meters, position));
       it.mesh.visible = !it.done && isVisibleAhead(it.meters, position);
@@ -386,6 +409,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     const sBase = Math.floor(position / STRIPE_SPACING);
     for (let k = 0; k < STRIPE_SLOTS; k++) {
       stripes[k].position.z = itemZ((sBase + k) * STRIPE_SPACING, position);
+      stripes[k].visible = !junctionShown || stripes[k].position.z > junctionZ;
     }
     const tBase = Math.floor(position / SCENERY_SPACING) - 1;
     for (let k = 0; k < SCENERY_SLOTS; k++) {
@@ -487,27 +511,33 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       if (it) it.done = true;
       layout();
     },
+    announceFork(forkMeters: number | null) {
+      forkAtMeters = forkMeters;
+      layout();
+    },
     showFork(good: Choice) {
       wrongSide = otherChoice(good);
       setForkProgress(1);
-      forkGroup.visible = true;
-      farRoad.visible = false;
+      forkOpen = true;
+      trapFox.visible = true;
     },
     setForkProgress,
     hideFork() {
-      forkGroup.visible = false;
-      farRoad.visible = true;
+      forkOpen = false;
+      trapFox.visible = false;
     },
     showBoss() {
       fox.visible = true;
       hen.visible = true;
       fox.position.x = 40;
       bossMode = 'in';
+      layout();
     },
     hideBoss() {
       fox.visible = false;
       hen.visible = false;
       bossMode = 'hidden';
+      layout();
     },
     moveBossAway() {
       bossMode = 'out';
@@ -538,7 +568,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       }
       if (bossMode === 'in') fox.position.x += (-1.8 - fox.position.x) * Math.min(1, dt * 0.004);
       if (bossMode === 'out') fox.position.x += (-45 - fox.position.x) * Math.min(1, dt * 0.004);
-      if (forkGroup.visible) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.02)) * 0.15;
+      if (forkOpen) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.02)) * 0.15;
       if (hen.visible) hen.position.y = Math.abs(Math.sin(timeMs * 0.006)) * 0.25;
       let shakeX = 0;
       let shakeY = 0;
