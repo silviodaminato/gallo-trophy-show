@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, isVisibleAhead, itemZ, orbitPose, introDurationMs, DEFAULT_RIG, stepRig, rigPose } from '../src/render/layout';
+import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, introDurationMs, DEFAULT_RIG, stepRig, rigPose } from '../src/render/layout';
 
 describe('layout', () => {
   test('itemZ: davanti è negativo, dietro è positivo', () => {
@@ -142,5 +142,37 @@ describe('branchPoint', () => {
       const pose = rigPose({ yaw: Math.PI, distance: 4.8 });
       expect(Math.abs(pose.target.z)).toBeLessThan(0.01);
     });
+  });
+});
+
+describe('foxApproach', () => {
+  test('all\'inizio la volpe è lontana sul ramo sbagliato, dal lato giusto', () => {
+    const right = foxApproach('right', 1);
+    expect(right.x).toBeGreaterThan(5);
+    expect(right.z).toBeLessThan(FORK_START_Z);
+    expect(foxApproach('left', 1).x).toBeCloseTo(-right.x);
+  });
+  test('a tempo scaduto è sulla strada, davanti al gallo, rivolta verso la telecamera', () => {
+    const p = foxApproach('left', 0);
+    expect(p.x).toBeCloseTo(0);
+    expect(p.z).toBeGreaterThan(FORK_START_Z);
+    expect(p.z).toBeLessThan(0);
+    expect(p.heading).toBe(0);
+  });
+  test('si avvicina senza mai tornare indietro mentre il tempo cala', () => {
+    let lastZ = -Infinity;
+    for (let r = 1; r >= 0; r -= 0.05) {
+      const z = foxApproach('right', r).z;
+      expect(z).toBeGreaterThanOrEqual(lastZ - 1e-9);
+      lastZ = z;
+    }
+  });
+  test('sul ramo guarda verso il gallo, cioè verso l\'interno della strada', () => {
+    expect(foxApproach('right', 0.9).heading).toBeLessThan(0);
+    expect(foxApproach('left', 0.9).heading).toBeGreaterThan(0);
+  });
+  test('valori fuori da 0..1 vengono limitati', () => {
+    expect(foxApproach('left', 5)).toEqual(foxApproach('left', 1));
+    expect(foxApproach('left', -1)).toEqual(foxApproach('left', 0));
   });
 });

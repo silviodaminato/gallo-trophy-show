@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { otherChoice, type Choice, type Level } from '../logic/levels';
-import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
+import { BRANCH_ANGLE, FORK_START_Z, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
 import { THEMES, themeFor, type Obstacle, type Theme } from './themes';
@@ -12,6 +12,8 @@ export type World = {
   setJumpHeight(h01: number): void;
   /** Giangallo esplode in una nuvola di penne e scintille. */
   explode(): void;
+  /** Brings Giangallo back after `explode()`: clears the explosion and shows the rooster again. */
+  revive(): void;
   /** Giangallo alza le ali e fa una piroetta verso il lato scelto. */
   pirouette(choice: Choice): void;
   /** Avanzamento del salto (0..1) per aprire le ali e fare la capovolta; 0 a terra. */
@@ -20,6 +22,8 @@ export type World = {
   markDone(kind: 'corn' | 'obstacle', index: number): void;
   /** Apre il bivio; `good` è il lato giusto: sull'altro compare una volpe. */
   showFork(good: Choice): void;
+  /** Time left at the fork (1 at the start, 0 when out): the fox runs toward the rooster as it drops. */
+  setForkProgress(remaining01: number): void;
   hideFork(): void;
   showBoss(): void;
   hideBoss(): void;
@@ -290,6 +294,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   hen.visible = false;
   fox.visible = false;
   scene.add(fox, hen);
+  let wrongSide: Choice = 'left';
   let bossMode: 'hidden' | 'in' | 'out' = 'hidden';
   let jumpProgress = 0;
   const boom = new THREE.Group();
@@ -401,6 +406,13 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     }
   };
 
+  const setForkProgress = (remaining01: number) => {
+    const p = foxApproach(wrongSide, remaining01);
+    trapFox.position.x = p.x;
+    trapFox.position.z = p.z;
+    trapFox.rotation.y = p.heading;
+  };
+
   return {
     loadLevel(level: Level) {
       applyTheme(themeFor(level.id));
@@ -450,6 +462,17 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
         return puff;
       });
     },
+    revive() {
+      exploded = false;
+      boomAgeMs = 0;
+      boom.clear();
+      particles = [];
+      pieces = [];
+      fireball = null;
+      smoke = [];
+      rooster.visible = true;
+      rooster.position.y = 0;
+    },
     pirouette(choice: Choice) {
       pirouetteState = { choice, startMs: lastTime };
     },
@@ -465,11 +488,12 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       layout();
     },
     showFork(good: Choice) {
-      const spot = branchPoint(otherChoice(good), 14);
-      trapFox.position.set(spot.x, 0, spot.z);
+      wrongSide = otherChoice(good);
+      setForkProgress(1);
       forkGroup.visible = true;
       farRoad.visible = false;
     },
+    setForkProgress,
     hideFork() {
       forkGroup.visible = false;
       farRoad.visible = true;
@@ -514,7 +538,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       }
       if (bossMode === 'in') fox.position.x += (-1.8 - fox.position.x) * Math.min(1, dt * 0.004);
       if (bossMode === 'out') fox.position.x += (-45 - fox.position.x) * Math.min(1, dt * 0.004);
-      if (forkGroup.visible) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.005)) * 0.08;
+      if (forkGroup.visible) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.02)) * 0.15;
       if (hen.visible) hen.position.y = Math.abs(Math.sin(timeMs * 0.006)) * 0.25;
       let shakeX = 0;
       let shakeY = 0;

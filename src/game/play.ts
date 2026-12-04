@@ -68,6 +68,7 @@ export function startPlay(opts: PlayOptions): () => void {
   let currentForkMs = 1;
   let cornDone: boolean[] = [];
   let obstacleDone: boolean[] = [];
+  let levelStartScore = state.score;
   let stopped = false;
   let rafId = 0;
   const timeouts = new Set<number>();
@@ -107,6 +108,7 @@ export function startPlay(opts: PlayOptions): () => void {
 
   const setupLevel = (startAt: number) => {
     level = levels[state.level];
+    levelStartScore = state.score;
     position = startAt;
     forkIndex = level.forks.findIndex(f => f.atMeters >= startAt);
     if (forkIndex < 0) forkIndex = level.forks.length;
@@ -157,20 +159,32 @@ export function startPlay(opts: PlayOptions): () => void {
     gate.open(onPress);
   };
 
-  const damage = () => {
+  /**
+   * Loses a life. With `restartLevel` (caught by a fox) the rooster also explodes and the level starts again
+   * from the beginning, with the score it had when the level began, so replaying cannot farm points.
+   */
+  const damage = (restartLevel = false) => {
     if (phase === 'end') return;
     state = loseLife(state);
     hud.setLives(state.lives);
+    if (!state.over && !restartLevel) return;
+    phase = 'end';
+    gate.close();
+    world.setRunning(false);
+    hud.showForkLabels(false);
+    synth.play('boom');
+    world.explode(); // Giangallo esplode
     if (state.over) {
-      phase = 'end';
-      gate.close();
-      world.setRunning(false);
-      hud.setTimer(null);
-      hud.showForkLabels(false);
-      synth.play('boom');
-      world.explode(); // Giangallo esplode, poi compare la schermata di game over
       later(() => hud.flash('GAME OVER', 1200), 700);
       later(() => end({ score: state.score, won: false }), 2400);
+    } else {
+      later(() => {
+        state = { ...state, score: levelStartScore };
+        world.revive();
+        setupLevel(0);
+        enterRun();
+        hud.flash('RIPROVA!', 700);
+      }, 1800);
     }
   };
 
@@ -219,7 +233,6 @@ export function startPlay(opts: PlayOptions): () => void {
   function onForkResolved(o: ForkOutcome): void {
     gate.close();
     round = null;
-    hud.setTimer(null);
     hud.showForkLabels(false);
     world.hideFork();
     if (o.choice) world.pirouette(o.choice);
@@ -230,7 +243,7 @@ export function startPlay(opts: PlayOptions): () => void {
     } else {
       synth.play('bad');
       hud.flash(o.timedOut ? 'TEMPO!' : 'SBAGLIATA!');
-      damage();
+      damage(true);
     }
     hud.setScore(state.score);
     if (phase === 'end') return;
@@ -292,7 +305,7 @@ export function startPlay(opts: PlayOptions): () => void {
     world.setJumpProgress(jumper.progress);
     if (phase === 'fork') {
       round?.tick(dt);
-      hud.setTimer(round ? round.remainingMs / currentForkMs : null);
+      if (round) world.setForkProgress(round.remainingMs / currentForkMs);
       return;
     }
     position += RUN_SPEED_MPS * (dt / 1000);

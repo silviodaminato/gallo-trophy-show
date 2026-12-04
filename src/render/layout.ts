@@ -33,6 +33,27 @@ export function branchPoint(choice: Choice, alongMeters: number): { x: number; z
   };
 }
 
+/** How far along the wrong branch the fox starts running at a fork, in meters. */
+const FOX_START_ALONG = 30;
+/** Where the fox stops when time runs out: right in front of the rooster. */
+const FOX_STOP_Z = -2.2;
+
+/**
+ * The fox that stands for the fork timer: it runs down the wrong branch, then along the road
+ * toward the rooster. `remaining01` is the time left (1 at the start, 0 when it runs out);
+ * `heading` is the rotation around y for a model that faces +z.
+ */
+export function foxApproach(wrongSide: Choice, remaining01: number): { x: number; z: number; heading: number } {
+  const r = Math.min(1, Math.max(0, remaining01));
+  const roadLength = FOX_STOP_Z - FORK_START_Z;
+  const traveled = (1 - r) * (FOX_START_ALONG + roadLength);
+  if (traveled < FOX_START_ALONG) {
+    const p = branchPoint(wrongSide, FOX_START_ALONG - traveled);
+    return { x: p.x, z: p.z, heading: Math.atan2(-branchDirection(wrongSide) * Math.sin(BRANCH_ANGLE), Math.cos(BRANCH_ANGLE)) };
+  }
+  return { x: 0, z: FORK_START_Z + (traveled - FOX_START_ALONG), heading: 0 };
+}
+
 type Vec3 = { x: number; y: number; z: number };
 
 /** Telecamera di gioco: dietro e sopra il gallo, guarda lungo la strada. */

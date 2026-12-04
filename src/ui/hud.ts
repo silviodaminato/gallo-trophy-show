@@ -2,7 +2,6 @@ export type Hud = {
   setScore(n: number): void;
   setLevel(n: number): void;
   setLives(n: number): void;
-  setTimer(ratio: number | null): void;
   showForkLabels(show: boolean): void;
   flash(text: string, ms?: number): void;
   dispose(): void;
@@ -38,9 +37,6 @@ export function createHud(container: HTMLElement): Hud {
   const score = el('div', `${TEXT}position:absolute;right:3.2%;top:3.4%;font-size:clamp(14px,2.6vmin,24px);`, root, 'score');
   const eggsBox = el('div', 'position:absolute;right:3.2%;top:3.4%;margin-top:clamp(24px,4.2vmin,40px);display:flex;gap:6px;', root, 'eggs');
 
-  const timerWrap = el('div', 'position:absolute;left:14%;right:14%;top:clamp(62px,10vmin,92px);height:clamp(8px,1.6vmin,14px);background:rgba(52,39,93,.35);border-radius:8px;display:none;overflow:hidden;', root, 'timer');
-  const timerFill = el('div', 'height:100%;width:100%;background:#7a9a4a;', timerWrap);
-
   const hint = el('div', `${TEXT}position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(14px,2.8vmin,26px);display:none;`, root, 'hint');
   hint.textContent = 'Evita la strada con la volpe! Tocca a sinistra o a destra, o usa le frecce';
 
@@ -66,16 +62,6 @@ export function createHud(container: HTMLElement): Hud {
         e.style.opacity = i < n ? '1' : '0.25';
         e.style.background = i < n ? '#f8e099' : '#d8b86a';
       });
-    },
-    setTimer(ratio) {
-      if (ratio === null) {
-        timerWrap.style.display = 'none';
-        return;
-      }
-      const r = Math.min(1, Math.max(0, ratio));
-      timerWrap.style.display = 'block';
-      timerFill.style.width = `${r * 100}%`;
-      timerFill.style.background = r > 0.3 ? '#7a9a4a' : '#ff4628';
     },
     showForkLabels(show) {
       hint.style.display = show ? 'block' : 'none';
