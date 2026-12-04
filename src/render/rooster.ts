@@ -27,10 +27,11 @@ export function smooth(color: number): THREE.MeshStandardMaterial {
 }
 
 /** Penna ricurva a falce: sale, si piega e ricade dietro il gallo (verso la telecamera, +z). */
-function sickle(color: number, spread: number, length: number, bend: number): THREE.Mesh {
+function sickle(color: number, back: number, length: number, bend: number, lateral: number): THREE.Mesh {
   const SEG = 28;
   const RING = 9;
-  const at = (t: number) => new THREE.Vector3(spread * t, length * (1.2 * t - 0.45 * t * t), bend * t * t);
+  // rises and arcs backward (+z); `back` fans the sickles out lengthwise, `lateral` keeps them apart sideways
+  const at = (t: number) => new THREE.Vector3(lateral, length * (1.2 * t - 0.45 * t * t), back * t + bend * t * t);
   const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => at(i / 8))), SEG, 0.06, 8, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -198,7 +199,12 @@ export function createRooster(): THREE.Group {
       const a = (i / (n - 1) - 0.5) * Math.PI * 1.4;
       const saddle = Math.abs(a) < 0.55 && r > 4; // sella rossa sul dorso
       const tip = saddle ? COLORS.red : (r + i) % 3 === 0 ? COLORS.cream : GOLD;
-      const f = feather(0.34, 0.09, 0.12, COLORS.brown, tip);
+      // lengthwise rows run along the flank: the lowest loses 80% of its length, the next 64%, then 51%...
+      // so the rear-bottom edge of the plumage rounds off instead of ending in a square block
+      const trimmed = 1 - 0.8 ** (Math.min(i, n - 1 - i) + 1);
+      // the last rows toward the tail are shorter too, so the whole rear of the plumage curves round
+      const rear = 1 - 0.45 ** (9 - r);
+      const f = feather(0.34 * trimmed * rear, 0.09, 0.12, COLORS.brown, tip);
       aim(
         f,
         v3(Math.sin(a) * 0.37, 0.78 + Math.cos(a) * 0.35, z),
@@ -216,20 +222,25 @@ export function createRooster(): THREE.Group {
     const wing = new THREE.Group();
     wing.position.copy(shoulder);
     wing.rotation.order = 'ZYX';
-    for (let row = 0; row < 2; row++) {
-      for (let j = 0; j < 6; j++) {
-        const len = [0.26, 0.38][row] + j * 0.012;
-        const tip = [COLORS.cream, COLORS.red][row];
-        const f = feather(len, 0.07, 0.08, COLORS.brown, tip);
-        aim(
-          f,
-          v3(side * (0.37 + row * 0.02), 0.92 - row * 0.09 - j * 0.012, -0.2 + j * 0.07).sub(shoulder),
-          v3(side * 0.1, -0.06 - row * 0.03, 1),
-          v3(side, 0, 0.15),
-        );
-        wing.add(f);
-      }
+    // base fill, so no gaps show between the feather rows
+    const fill = ellipsoid(0x6e4526, 0.04, 0.17, 0.36);
+    fill.position.set(side * 0.005, -0.18, 0.34);
+    wing.add(fill);
+    // long flight feathers: 9 rows whose start and end follow a flat oval (long and low), closing just past
+    // the first and last row, so both the front and the rear end of the wing are well rounded
+    for (let r = 0; r < 9; r++) {
+      const c = (r - 4) * 0.04;
+      const half = 0.36 * Math.sqrt(1 - (c / 0.18) ** 2);
+      const f = feather(half * 2, 0.08, 0.1, 0x5e3a20, 0x9a6a38); // darker than the body so the wing stands out
+      aim(f, v3(side * 0.012, -0.02 - r * 0.04, 0.36 - half), v3(side * 0.06, -0.06 - (r - 4) * 0.03, 1), v3(side, 0, 0.15));
+      wing.add(f);
     }
+    // shorter covert feathers on top, hiding the base of the flight feathers
+    [0.26, 0.38, 0.38, 0.26].forEach((len, r) => {
+      const f = feather(len, 0.08, 0.1, 0x7a4f2a, 0xc9a060);
+      aim(f, v3(side * 0.035, -0.0825 - r * 0.065, 0.24 - len / 2), v3(side * 0.06, -0.08, 1), v3(side, 0, 0.15));
+      wing.add(f);
+    });
     bake(wing);
     wings.push(wing);
   }
@@ -262,21 +273,16 @@ export function createRooster(): THREE.Group {
   for (const sx of [-1, 1]) {
     const lobe = ellipsoid(COLORS.cream, 0.035, 0.055, 0.05);
     lobe.position.set(sx * 0.165, 1.4, -0.45);
-    const patch = ellipsoid(COLORS.red, 0.04, 0.07, 0.08);
-    patch.position.set(sx * 0.155, 1.48, -0.58);
-    const white = ellipsoid(COLORS.cream, 0.04, 0.045, 0.045);
-    white.position.set(sx * 0.17, 1.5, -0.6);
-    const iris = ellipsoid(COLORS.yellow, 0.03, 0.035, 0.035);
-    iris.position.set(sx * 0.19, 1.5, -0.61);
-    const pupil = ellipsoid(COLORS.dark, 0.018, 0.022, 0.022);
-    pupil.position.set(sx * 0.215, 1.5, -0.615);
-    const glint = ellipsoid(0xffffff, 0.008, 0.008, 0.008);
-    glint.position.set(sx * 0.225, 1.512, -0.62);
+    // simple eye: one dark glossy ball with a tiny white glint
+    const eye = ellipsoid(0x2a1810, 0.035, 0.045, 0.04);
+    eye.position.set(sx * 0.138, 1.5, -0.6); // half sunk into the head (surface is at x≈0.145 here)
+    const glint = ellipsoid(0xffffff, 0.01, 0.01, 0.01);
+    glint.position.set(sx * 0.157, 1.522, -0.622);
     const wattle = ellipsoid(COLORS.red, 0.035, 0.11, 0.045);
     wattle.position.set(sx * 0.04, 1.26, -0.69);
     const nostril = ellipsoid(COLORS.dark, 0.012, 0.012, 0.02);
     nostril.position.set(sx * 0.03, 1.44, -0.78);
-    body.add(lobe, patch, white, iris, pupil, glint, wattle, nostril);
+    body.add(lobe, eye, glint, wattle, nostril);
   }
   const upperBeak = cone(COLORS.yellow, 0.08, 0.27);
   upperBeak.rotation.x = -Math.PI / 2;
@@ -298,31 +304,31 @@ export function createRooster(): THREE.Group {
   ridge.position.set(0, 1.62, -0.5);
   body.add(ridge);
 
-  // --- coda: ventaglio di penne scure, copritrici e lunghe penne a falce ------------------------
+  // --- tail: feathers fan out lengthwise (in the side plane), from upright to swept back --------------
   const tail = new THREE.Group();
   tail.position.set(0, 0.95, 0.45);
-  tail.rotation.x = 0.1;
+  const SIDE = v3(1, 0, 0); // feather faces look sideways
   for (let i = 0; i < 9; i++) {
     const k = i - 4;
     const f = feather(0.7 - Math.abs(k) * 0.045, 0.1, 0.3, COLORS.dark, i % 2 ? COLORS.teal : COLORS.dark);
-    const a = k * 0.11;
-    aim(f, v3(0, 0, 0), v3(Math.sin(a), Math.cos(a), 0.05), v3(0, 0, 1));
+    const a = 0.35 + k * 0.11;
+    aim(f, v3(i % 2 ? 0.012 : -0.012, 0, 0), v3(0, Math.cos(a), Math.sin(a) + 0.05), SIDE);
     tail.add(f);
   }
   for (let i = 0; i < 9; i++) {
     const k = i - 4;
     const f = feather(0.38, 0.1, 0.2, COLORS.brown, i % 2 ? COLORS.red : COLORS.cream);
-    aim(f, v3(k * 0.045, -0.04, 0.02), v3(k * 0.28, 1, 0.55), v3(0, -0.2, 1));
+    aim(f, v3(i % 2 ? 0.02 : -0.02, -0.04, k * 0.045), v3(0, 1, 0.4 + k * 0.15), SIDE);
     tail.add(f);
   }
   const sickles = [
-    [-0.3, 0.8, 0.35, COLORS.dark],
-    [-0.12, 0.95, 0.4, COLORS.teal],
-    [0.12, 0.95, 0.4, COLORS.red],
-    [0.3, 0.8, 0.35, COLORS.dark],
+    [-0.05, 0.1, 0.8, 0.45, COLORS.dark],
+    [0.05, 0.35, 0.95, 0.45, COLORS.teal],
+    [-0.05, 0.6, 0.95, 0.4, COLORS.red],
+    [0.05, 0.85, 0.8, 0.35, COLORS.dark],
   ] as const;
-  for (const [sx, len, bend, col] of sickles) {
-    const f = sickle(col, sx, len, bend);
+  for (const [lateral, back, len, bend, col] of sickles) {
+    const f = sickle(col, back, len, bend, lateral);
     f.position.set(0, 0.05, 0);
     tail.add(f);
   }
