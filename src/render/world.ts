@@ -3,7 +3,7 @@ import { otherChoice, type Choice, type Level } from '../logic/levels';
 import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
-import { THEMES, themeFor, type Obstacle, type Theme } from './themes';
+import { THEMES, themeFor, type Obstacle, type Scenery, type Theme } from './themes';
 import { COLORS, animateRooster, createFox, createHen, createRooster, featherPiece, flat, smooth } from './rooster';
 
 export type World = {
@@ -140,6 +140,92 @@ function makePumpkin(): THREE.Group {
   return g;
 }
 
+function makeSnowman(): THREE.Group {
+  const g = new THREE.Group();
+  const snow = (r: number, y: number) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), flat(0xf4f8fb));
+    b.position.y = y;
+    g.add(b);
+  };
+  snow(0.62, 0.35);
+  snow(0.45, 1.0);
+  snow(0.3, 1.5);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), flat(0xe8731a));
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 1.5, 0.38);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.3, 10), flat(0x2a2a3a));
+  hat.position.y = 1.85;
+  g.add(nose, hat);
+  g.position.y = -0.1;
+  return g;
+}
+
+/** Saguaro-style cactus; parts are tagged with a foliage shade so the theme can recolor them. */
+function makeCactus(seed: number): THREE.Group {
+  const g = new THREE.Group();
+  const part = (geo: THREE.BufferGeometry, shade: number, x: number, y: number, z = 0) => {
+    const m = new THREE.Mesh(geo, flat(0x5a8a44));
+    m.userData.shade = shade;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  const height = 2.6 + hash(seed) * 1.6;
+  part(new THREE.CylinderGeometry(0.3, 0.34, height, 10), 1, 0, height / 2);
+  part(new THREE.SphereGeometry(0.3, 10, 8), 1, 0, height);
+  for (const side of [-1, 1]) {
+    const armY = height * (0.4 + hash(seed + side * 3) * 0.2);
+    part(new THREE.CylinderGeometry(0.17, 0.17, 0.7, 8), 0, side * 0.55, armY).rotation.z = Math.PI / 2;
+    part(new THREE.CylinderGeometry(0.17, 0.17, 0.8 + hash(seed + side) * 0.5, 8), 2, side * 0.9, armY + 0.4);
+  }
+  // a few dry grass tufts at the foot
+  for (let i = 0; i < 5; i++) {
+    const a = hash(seed * 5 + i * 2.3) * Math.PI * 2;
+    part(new THREE.ConeGeometry(0.07, 0.35, 5), 2, Math.cos(a) * (0.8 + hash(seed + i) * 0.8), 0.17, Math.sin(a) * (0.8 + hash(seed + i) * 0.8));
+  }
+  return g;
+}
+
+/** Jagged black rocks, tagged with foliage shades so the theme can recolor them. */
+function makeSpikes(seed: number): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const h = 1.6 + hash(seed + i * 3) * 3.2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.45 + hash(seed * 2 + i) * 0.5, h, 5), flat(0x2a1c1a));
+    spike.userData.shade = i % 3;
+    const a = hash(seed * 5 + i * 1.9) * Math.PI * 2;
+    spike.position.set(Math.cos(a) * (0.2 + i * 0.35), h / 2, Math.sin(a) * (0.2 + i * 0.35));
+    spike.rotation.set((hash(seed + i) - 0.5) * 0.3, 0, (hash(seed * 3 + i) - 0.5) * 0.3);
+    spike.castShadow = true;
+    g.add(spike);
+  }
+  return g;
+}
+
+/** A huge smoking volcano on the horizon, unaffected by fog so it stays visible. */
+function makeVolcano(): { group: THREE.Group; glow: THREE.Mesh } {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(75, 70, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x1c1210, fog: false }));
+  body.position.y = 35;
+  const crater = new THREE.Mesh(new THREE.CylinderGeometry(14, 22, 6, 24), new THREE.MeshBasicMaterial({ color: 0xff6a1a, fog: false }));
+  crater.position.y = 69;
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(34, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xff5a14, fog: false, transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  glow.position.y = 72;
+  const smoke = new THREE.Mesh(new THREE.SphereGeometry(22, 14, 10), new THREE.MeshBasicMaterial({ color: 0x2a1a18, fog: false, transparent: true, opacity: 0.75 }));
+  smoke.position.set(8, 96, 0);
+  smoke.scale.set(1.5, 1, 1);
+  const smoke2 = smoke.clone();
+  smoke2.position.set(-14, 118, 0);
+  smoke2.scale.set(1.8, 0.9, 1);
+  group.add(body, crater, glow, smoke, smoke2);
+  group.position.set(30, 0, -210);
+  return { group, glow };
+}
+
 function makeLantern(): THREE.Group {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), flat(0x2a2a3a));
@@ -258,16 +344,40 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     return t;
   });
 
+  const cacti: THREE.Group[] = Array.from({ length: SCENERY_SLOTS }, (_, i) => {
+    const c = makeCactus(i + 1);
+    scene.add(c);
+    return c;
+  });
+
+  const spikes: THREE.Group[] = Array.from({ length: SCENERY_SLOTS }, (_, i) => {
+    const sp = makeSpikes(i + 1);
+    scene.add(sp);
+    return sp;
+  });
+  const sceneries: Record<Scenery, THREE.Group[]> = { pine: trees, cactus: cacti, spike: spikes };
+
   const nightSky = makeNightSky();
   scene.add(nightSky);
+  const volcano = makeVolcano();
+  scene.add(volcano.group);
+  // lava rivers beside the road: an unlit orange texture that slides toward the camera as the rooster runs
+  const LAVA_TILE_METERS = 4;
+  const lavaTex = noiseTexture('#ff5a14', ['#ffb030', '#d03a08', '#ff7a20'], 1, ROAD_LENGTH / LAVA_TILE_METERS);
+  const lavaMat = new THREE.MeshBasicMaterial({ map: lavaTex });
+  const lavas = [-1, 1].map(side => {
+    const lava = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, ROAD_LENGTH), lavaMat);
+    lava.position.set(side * (ROAD_WIDTH / 2 + 1.9), 0, ROAD_BACK_Z - ROAD_LENGTH / 2);
+    scene.add(lava);
+    return lava;
+  });
   const lanterns: THREE.Group[] = Array.from({ length: LANTERN_SLOTS }, () => {
     const l = makeLantern();
     scene.add(l);
     return l;
   });
-  const leafColors = [0xd9541e, 0xe8892b, 0xf2b43a];
-  const leaves: THREE.Mesh[] = Array.from({ length: LEAF_COUNT }, (_, i) => {
-    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshBasicMaterial({ color: leafColors[i % 3], side: THREE.DoubleSide }));
+  const leaves: THREE.Mesh[] = Array.from({ length: LEAF_COUNT }, () => {
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
     scene.add(leaf);
     return leaf;
   });
@@ -347,7 +457,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     groundMat.map?.dispose();
     groundMat.map = noiseTexture(t.ground.base, t.ground.spots, 100, 125);
     groundMat.needsUpdate = true;
-    for (const tree of trees) {
+    for (const tree of [...trees, ...cacti, ...spikes]) {
       tree.traverse(o => {
         if (o instanceof THREE.Mesh && o.userData.shade !== undefined) (o.material as THREE.MeshLambertMaterial).color.setHex(t.foliage[o.userData.shade as number]);
       });
@@ -355,11 +465,17 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     obstacleKind = t.obstacle;
     nightSky.visible = t.moon;
     for (const l of lanterns) l.visible = t.lanterns;
-    for (const leaf of leaves) leaf.visible = t.leaves;
+    for (const kind of Object.keys(sceneries) as Scenery[]) for (const g of sceneries[kind]) g.visible = t.scenery === kind;
+    volcano.group.visible = t.volcano;
+    for (const lava of lavas) lava.visible = t.volcano;
+    leaves.forEach((leaf, i) => {
+      leaf.visible = t.falling !== null;
+      if (t.falling) (leaf.material as THREE.MeshBasicMaterial).color.setHex(t.falling[i % t.falling.length]);
+    });
   };
   applyTheme(THEMES[0]);
 
-  const makeObstacle = () => (obstacleKind === 'pumpkin' ? makePumpkin() : makeRock());
+  const makeObstacle = () => (obstacleKind === 'pumpkin' ? makePumpkin() : obstacleKind === 'snowman' ? makeSnowman() : makeRock());
   const makeRock = () => {
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), flat(COLORS.grey));
     m.scale.set(1.2, 0.8, 1);
@@ -415,7 +531,7 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     for (let k = 0; k < SCENERY_SLOTS; k++) {
       const idx = tBase + k;
       const slot = ((idx % SCENERY_SLOTS) + SCENERY_SLOTS) % SCENERY_SLOTS;
-      const tree = trees[slot];
+      const tree = sceneries[theme?.scenery ?? 'pine'][slot];
       const side = hash(idx) > 0.5 ? 1 : -1;
       tree.position.set(side * (5 + hash(idx + 7) * 5), 0, itemZ(idx * SCENERY_SPACING, position));
       tree.scale.setScalar(0.8 + hash(idx + 3) * 0.8);
@@ -559,12 +675,19 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       }
       animateRooster(rooster, timeMs, running && rooster.position.y === 0, jumpProgress, pirouette);
       for (const it of items.corn) it.mesh.rotation.y = timeMs * 0.003;
-      if (theme?.leaves) {
+      if (theme?.falling) {
+        const rising = theme.rising;
         leaves.forEach((leaf, i) => {
           const t = (timeMs / (7000 + hash(i) * 5000) + hash(i * 2.1)) % 1;
-          leaf.position.set(-9 + hash(i * 3.3) * 18 + Math.sin(timeMs * 0.0011 + i) * 0.6, 8 - t * 8.2, 1 - hash(i * 5.7) * 22);
+          leaf.position.set(-9 + hash(i * 3.3) * 18 + Math.sin(timeMs * 0.0011 + i) * 0.6, rising ? t * 8.2 - 0.2 : 8 - t * 8.2, 1 - hash(i * 5.7) * 22);
           leaf.rotation.set(timeMs * 0.002 + i, timeMs * 0.0013 + i * 2, timeMs * 0.0017);
         });
+      }
+      if (theme?.volcano) {
+        const pulse = Math.sin(timeMs * 0.003);
+        hemi.intensity = theme.hemiIntensity * (1 + 0.12 * pulse);
+        (volcano.glow.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.08 * pulse;
+        lavaTex.offset.y = position / LAVA_TILE_METERS;
       }
       if (bossMode === 'in') fox.position.x += (-1.8 - fox.position.x) * Math.min(1, dt * 0.004);
       if (bossMode === 'out') fox.position.x += (-45 - fox.position.x) * Math.min(1, dt * 0.004);

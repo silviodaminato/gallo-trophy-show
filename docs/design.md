@@ -9,9 +9,9 @@ Obiettivo: far rivivere l'atmosfera e le meccaniche di quel tipo di gioco (avanz
 ## Obiettivi
 - Giocabile subito nel browser, su PC (frecce) e telefono (tasti touch), senza installare nulla.
 - Una partita solo, un giocatore alla volta, con classifica salvata sul dispositivo.
-- Tre o quattro livelli, ognuno con bivi e ostacoli diversi (scelta mia).
+- Sei livelli (dal 4 in poi con velocità di corsa maggiore, l'ultimo ambientato in un vulcano), ognuno con bivi e ostacoli diversi (scelta mia).
 - **Vista 3D da dietro Giangallo**, con la strada che corre verso l'orizzonte e i bivi che si aprono davanti (richiesta dell'utente dopo la prima versione 2D di profilo). Grafica low-poly a facce piatte, tutta generata da codice.
-- **Indizio ai bivi:** sulla strada sbagliata compare una volpe (richiesta dell'utente). Il tempo massimo per scegliere è 3, 2 e 1 secondi nei tre livelli; il tempo scaduto vale come scelta sbagliata.
+- **Indizio ai bivi:** sulla strada sbagliata compare una volpe (richiesta dell'utente). Il tempo massimo per scegliere è 2 secondi nel livello 1, 1 nel 2 e 0,5 dal 3 in poi; il tempo scaduto vale come scelta sbagliata.
 - **Nice to have, non vincolante** (precisazione dell'utente): la palette fornita dall'utente (azzurro #5f96c1, rosso-arancio #ff4628, giallo crema #f8e099, grigio chiaro #cac9c8, ocra #c9ae62, blu notte #34275d) e l'aspetto anni 90 (grafica lo-fi, morbida e un po' ruvida, non pixel art spinta; cornice "da gioco in tv"). Si possono seguire quando aiutano, ma non limitano le scelte grafiche, per esempio per i nuovi scenari.
 - Punteggio in stile torneo.
 - Gioco per uso privato: l'utente e i suoi amici, non pubblicato per il pubblico (risposta dell'utente).
@@ -35,7 +35,7 @@ Obiettivo: far rivivere l'atmosfera e le meccaniche di quel tipo di gioco (avanz
 ## Scelte del progettista (da controllare)
 - Grafica disegnata da zero per il progetto, in stile lo-fi (forme semplici, palette limitata, leggera grana), così non ci sono problemi di diritti.
 - Suoni e musica originali o con licenza libera (CC0).
-- Partite brevi, circa 2-3 minuti per livello, da sala giochi.
+- Partite brevi, circa 1 minuto per livello (320 metri, 5 bivi), da sala giochi.
 - Un solo giocatore alla volta, classifica salvata sul dispositivo.
 
 ## Approcci considerati

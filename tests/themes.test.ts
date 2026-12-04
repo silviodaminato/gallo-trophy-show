@@ -16,9 +16,15 @@ describe('themes', () => {
     expect(new Set(THEMES.map(t => t.sky)).size).toBe(THEMES.length);
   });
 
-  test('gli accessori sono quelli previsti: zucche e foglie al livello 2, luna e lanterne al 3', () => {
-    expect(themeFor(1)).toMatchObject({ obstacle: 'rock', leaves: false, moon: false, lanterns: false });
-    expect(themeFor(2)).toMatchObject({ obstacle: 'pumpkin', leaves: true, moon: false, lanterns: false });
-    expect(themeFor(3)).toMatchObject({ obstacle: 'rock', leaves: false, moon: true, lanterns: true });
+  test('gli accessori sono quelli previsti per ogni livello', () => {
+    expect(themeFor(1)).toMatchObject({ scenery: 'pine', obstacle: 'rock', falling: null, moon: false, lanterns: false });
+    expect(themeFor(2)).toMatchObject({ obstacle: 'pumpkin', moon: false, lanterns: false });
+    expect(themeFor(2).falling).not.toBeNull();
+    expect(themeFor(3)).toMatchObject({ obstacle: 'rock', falling: null, moon: true, lanterns: true });
+    expect(themeFor(4)).toMatchObject({ scenery: 'pine', obstacle: 'snowman', moon: false, lanterns: false });
+    expect(themeFor(4).falling).not.toBeNull();
+    expect(themeFor(5)).toMatchObject({ scenery: 'cactus', obstacle: 'rock', falling: null, moon: false, lanterns: false });
+    expect(themeFor(6)).toMatchObject({ scenery: 'spike', obstacle: 'rock', rising: true, volcano: true, moon: false });
+    expect(THEMES.filter(t => t.volcano)).toHaveLength(1);
   });
 });

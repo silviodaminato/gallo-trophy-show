@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { LEVELS, RUN_SPEED_MPS, buildLevels, otherChoice, resolveFork } from '../src/logic/levels';
+import { LEVELS, buildLevels, otherChoice, resolveFork } from '../src/logic/levels';
 import { makeRand } from '../src/render/explosion';
 
 describe('levels', () => {
-  test('ci sono tre livelli', () => expect(LEVELS).toHaveLength(3));
+  test('ci sono sei livelli', () => expect(LEVELS).toHaveLength(6));
 
   test('ogni livello ha bivi ordinati per posizione e dentro la lunghezza', () => {
     for (const l of LEVELS) {
@@ -17,16 +17,28 @@ describe('levels', () => {
     for (const l of LEVELS) expect(l.boss).toHaveLength(3);
   });
 
-  test('timer dei bivi: 3000, 2000, 1000 ms nei tre livelli', () => {
-    expect(LEVELS.map(l => l.forks[0].timeLimitMs)).toEqual([3000, 2000, 1000]);
+  test('timer dei bivi: 2000, 1000, 500, 500, 500 ms nei sei livelli', () => {
+    expect(LEVELS.map(l => l.forks[0].timeLimitMs)).toEqual([2000, 1000, 500, 500, 500, 500]);
   });
 
-  test('ogni livello dura tra 2 e 3 minuti a velocità costante', () => {
+  test('ogni livello dura tra 45 e 60 secondi a velocità costante', () => {
     for (const l of LEVELS) {
-      const seconds = l.lengthMeters / RUN_SPEED_MPS;
-      expect(seconds).toBeGreaterThanOrEqual(120);
-      expect(seconds).toBeLessThanOrEqual(180);
+      const seconds = l.lengthMeters / l.speedMps;
+      expect(seconds).toBeGreaterThanOrEqual(45);
+      expect(seconds).toBeLessThanOrEqual(60);
     }
+  });
+
+  test('i livelli 4, 5 e 6 hanno più bivi e durano come gli altri', () => {
+    expect(LEVELS.map(l => l.forks.length)).toEqual([5, 5, 5, 7, 8, 9]);
+    const seconds = LEVELS.map(l => l.lengthMeters / l.speedMps);
+    for (const s of seconds) expect(Math.abs(s - seconds[0])).toBeLessThan(2);
+  });
+
+  test('la velocità di corsa non cala mai da un livello all\'altro e cresce negli ultimi tre', () => {
+    const speeds = LEVELS.map(l => l.speedMps);
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThanOrEqual(speeds[i - 1]);
+    expect(speeds[5]).toBeGreaterThan(speeds[2]);
   });
 
   test('ostacoli e chicchi stanno dentro il livello e lontani dai bivi', () => {
@@ -60,9 +72,9 @@ describe('otherChoice', () => {
 });
 
 describe('buildLevels: bivi frequenti e direzione casuale', () => {
-  test('i bivi sono frequenti: al massimo ogni 60 metri e almeno 14 per livello', () => {
+  test('i bivi sono frequenti: al massimo ogni 60 metri e 5, 5, 5, 7, 8, 9 per livello', () => {
     for (const l of buildLevels(makeRand(1))) {
-      expect(l.forks.length).toBeGreaterThanOrEqual(14);
+      expect(l.forks.length).toBeGreaterThanOrEqual(5);
       const stops = [0, ...l.forks.map(f => f.atMeters), l.lengthMeters];
       for (let i = 1; i < stops.length; i++) expect(stops[i] - stops[i - 1]).toBeLessThanOrEqual(60);
     }
@@ -85,10 +97,10 @@ describe('buildLevels: bivi frequenti e direzione casuale', () => {
     const seen = new Set(Array.from({ length: 8 }, () => buildLevels().map(l => l.forks.map(f => f.good).join('')).join('|')));
     expect(seen.size).toBeGreaterThan(1);
   });
-  test('restano validi: tre livelli, tre bivi per il boss, timer 3000/2000/1000, ostacoli lontani dai bivi', () => {
+  test('restano validi: sei livelli, tre bivi per il boss, timer 2000/1000/500/500/500/500, ostacoli lontani dai bivi', () => {
     const levels = buildLevels(makeRand(3));
-    expect(levels).toHaveLength(3);
-    expect(levels.map(l => l.forks[0].timeLimitMs)).toEqual([3000, 2000, 1000]);
+    expect(levels).toHaveLength(6);
+    expect(levels.map(l => l.forks[0].timeLimitMs)).toEqual([2000, 1000, 500, 500, 500, 500]);
     for (const l of levels) {
       expect(l.boss).toHaveLength(3);
       for (const p of [...l.obstacles, ...l.corn]) for (const f of l.forks) expect(Math.abs(p - f.atMeters)).toBeGreaterThanOrEqual(5);

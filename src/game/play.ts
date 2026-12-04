@@ -1,6 +1,6 @@
 import { bindCameraKeys, bindInputs, createChoiceGate } from '../input/controls';
 import { addScore, createGameState, loseLife, nextLevel, type GameState } from '../logic/gameState';
-import { LEVELS, RUN_SPEED_MPS, buildLevels, type Fork, type Level } from '../logic/levels';
+import { LEVELS, buildLevels, type Fork, type Level } from '../logic/levels';
 import {
   MAX_TICK_MS,
   createForkRound,
@@ -309,7 +309,7 @@ export function startPlay(opts: PlayOptions): () => void {
       if (round) world.setForkProgress(round.remainingMs / currentForkMs);
       return;
     }
-    position += RUN_SPEED_MPS * (dt / 1000);
+    position += level.speedMps * (dt / 1000);
     world.setPosition(position);
     collect();
     if (phase !== 'run') return;
