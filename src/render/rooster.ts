@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { jumpPose } from './jumpPose';
 import type { pirouettePose } from './pirouette';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -356,15 +355,13 @@ export function createRooster(): THREE.Group {
 
 /**
  * Corsa: ondeggio del corpo e zampe alternate. In pausa il gallo sta fermo.
- * In salto (`jumpProgress` > 0) apre le ali, raccoglie le zampe e fa una capovolta in avanti.
- * Alla scelta di un bivio alza le ali e fa una piroetta (`pirouette`).
+ * Alla scelta di un bivio alza le ali e fa una piroetta; nel cambio di corsia una rotolata laterale (`pirouette`).
  */
 export function animateRooster(
   g: THREE.Group,
   timeMs: number,
   running: boolean,
-  jumpProgress = 0,
-  pirouette: ReturnType<typeof pirouettePose> = { spin: 0, wingsUp: 0 },
+  pirouette: { spin: number; wingsUp: number; roll?: number } = { spin: 0, wingsUp: 0 },
 ): void {
   const { body, legL, legR, spin, wingL, wingR } = g.userData as {
     body: THREE.Object3D;
@@ -374,25 +371,16 @@ export function animateRooster(
     wingL: THREE.Object3D;
     wingR: THREE.Object3D;
   };
-  const jump = jumpPose(jumpProgress);
-  spin.rotation.x = -jump.flip; // in avanti: la testa va verso la strada (-z)
-  const open = jump.wingOpen;
+  spin.rotation.z = pirouette.roll ?? 0; // rotolata sull'asse longitudinale
   const up = pirouette.wingsUp; // alzate sopra la testa
   g.rotation.y = pirouette.spin;
-  wingR.rotation.y = open * 1.3 + up * 0.25;
-  wingR.rotation.z = Math.max(open * 0.55, up * 1.5);
-  wingL.rotation.y = -(open * 1.3 + up * 0.25);
-  wingL.rotation.z = -Math.max(open * 0.55, up * 1.5);
-  // da aperte le ali sembrano più grandi: penne ventagliate
-  wingR.scale.setScalar(1 + open * 0.5 + up * 0.7);
-  wingL.scale.setScalar(1 + open * 0.5 + up * 0.7);
-  if (jumpProgress > 0) {
-    body.position.y = 0;
-    body.rotation.z = 0;
-    legL.rotation.x = -open * 0.9;
-    legR.rotation.x = -open * 0.9;
-    return;
-  }
+  wingR.rotation.y = up * 0.25;
+  wingR.rotation.z = up * 1.5;
+  wingL.rotation.y = -up * 0.25;
+  wingL.rotation.z = -up * 1.5;
+  // da alzate le ali sembrano più grandi: penne ventagliate
+  wingR.scale.setScalar(1 + up * 0.7);
+  wingL.scale.setScalar(1 + up * 0.7);
   if (!running) {
     body.position.y = Math.sin(timeMs * 0.004) * 0.015;
     legL.rotation.x = 0;

@@ -1,6 +1,6 @@
 import { bindCameraKeys, bindInputs, createChoiceGate } from '../input/controls';
 import { addScore, createGameState, loseLife, nextLevel, type GameState } from '../logic/gameState';
-import { LEVELS, buildLevels, type Fork, type Level } from '../logic/levels';
+import { LEVELS, buildLevels, type Choice, type Fork, type Level } from '../logic/levels';
 import {
   MAX_TICK_MS,
   createForkRound,
@@ -10,6 +10,7 @@ import {
   type ForkRound,
 } from '../logic/runEngine';
 import type { Synth } from '../audio/synth';
+import { PIROUETTE_MS } from '../render/pirouette';
 import { DEFAULT_RIG, introDurationMs, stepRig, type CameraRig } from '../render/layout';
 import { createWorld } from '../render/world';
 import { createHud } from '../ui/hud';
@@ -49,7 +50,7 @@ export function startPlay(opts: PlayOptions): () => void {
   const world = createWorld(container, { onContextLost: opts.onContextLost });
   const hud = createHud(container);
   const gate = createChoiceGate();
-  const jumper = createJumper();
+  const jumper = createJumper(PIROUETTE_MS);
   const unbind = bindInputs(container, gate);
   const cameraKeys = bindCameraKeys();
   let rig: CameraRig = DEFAULT_RIG;
@@ -60,6 +61,7 @@ export function startPlay(opts: PlayOptions): () => void {
   const levels = buildLevels();
   let level: Level = levels[state.level];
   let phase: Phase = 'run';
+  let lane: Choice = 'left';
   let position = 0;
   let forkIndex = 0;
   let bossIndex = 0;
@@ -115,8 +117,8 @@ export function startPlay(opts: PlayOptions): () => void {
     bossIndex = 0;
     inBoss = false;
     round = null;
-    cornDone = level.corn.map(m => m < startAt);
-    obstacleDone = level.obstacles.map(m => m < startAt);
+    cornDone = level.corn.map(c => c.meters < startAt);
+    obstacleDone = level.obstacles.map(o => o.meters < startAt);
     world.hideBoss();
     world.hideFork();
     world.loadLevel(level);
@@ -153,8 +155,14 @@ export function startPlay(opts: PlayOptions): () => void {
   const enterRun = () => {
     phase = 'run';
     world.setRunning(true);
-    const onPress = () => {
-      jumper.press();
+    world.setLane(lane);
+    const onPress = (c: Choice) => {
+      if (c !== lane) {
+        lane = c;
+        world.setLane(lane);
+        jumper.press();
+        world.roll(c);
+      }
       if (phase === 'run') gate.open(onPress);
     };
     gate.open(onPress);
@@ -190,8 +198,8 @@ export function startPlay(opts: PlayOptions): () => void {
   };
 
   const collect = () => {
-    level.corn.forEach((m, i) => {
-      if (!cornDone[i] && Math.abs(position - m) < CORN_RADIUS) {
+    level.corn.forEach((c, i) => {
+      if (!cornDone[i] && c.lane === lane && Math.abs(position - c.meters) < CORN_RADIUS) {
         cornDone[i] = true;
         world.markDone('corn', i);
         state = addScore(state, 10);
@@ -199,8 +207,8 @@ export function startPlay(opts: PlayOptions): () => void {
         hud.setScore(state.score);
       }
     });
-    level.obstacles.forEach((m, i) => {
-      if (!obstacleDone[i] && Math.abs(position - m) < OBSTACLE_RADIUS && !jumper.airborne) {
+    level.obstacles.forEach((o, i) => {
+      if (!obstacleDone[i] && o.lane === lane && Math.abs(position - o.meters) < OBSTACLE_RADIUS) {
         obstacleDone[i] = true;
         world.markDone('obstacle', i);
         synth.play('hit');
@@ -216,6 +224,7 @@ export function startPlay(opts: PlayOptions): () => void {
     phase = 'fork';
     world.setRunning(false);
     gate.close();
+    world.setLane(null);
     currentForkMs = fork.timeLimitMs;
     round = createForkRound(fork, onForkResolved);
     world.announceFork(position);
@@ -303,7 +312,6 @@ export function startPlay(opts: PlayOptions): () => void {
     }
     jumper.tick(dt);
     world.setJumpHeight(jumper.height);
-    world.setJumpProgress(jumper.progress);
     if (phase === 'fork') {
       round?.tick(dt);
       if (round) world.setForkProgress(round.remainingMs / currentForkMs);

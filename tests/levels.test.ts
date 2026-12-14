@@ -43,11 +43,20 @@ describe('levels', () => {
 
   test('ostacoli e chicchi stanno dentro il livello e lontani dai bivi', () => {
     for (const l of LEVELS) {
-      for (const p of [...l.obstacles, ...l.corn]) {
+      for (const p of [...l.obstacles, ...l.corn].map(s => s.meters)) {
         expect(p).toBeGreaterThan(0);
         expect(p).toBeLessThan(l.lengthMeters);
         for (const f of l.forks) expect(Math.abs(p - f.atMeters)).toBeGreaterThanOrEqual(5);
       }
+    }
+  });
+
+  test('ostacoli e chicchi stanno nella corsia sinistra o destra, e ci sono entrambe', () => {
+    for (const l of buildLevels(makeRand(4))) {
+      const lanes = [...l.obstacles, ...l.corn].map(s => s.lane);
+      expect(lanes.every(x => x === 'left' || x === 'right')).toBe(true);
+      expect(lanes).toContain('left');
+      expect(lanes).toContain('right');
     }
   });
 
@@ -103,7 +112,7 @@ describe('buildLevels: bivi frequenti e direzione casuale', () => {
     expect(levels.map(l => l.forks[0].timeLimitMs)).toEqual([2000, 1000, 500, 500, 500, 500]);
     for (const l of levels) {
       expect(l.boss).toHaveLength(3);
-      for (const p of [...l.obstacles, ...l.corn]) for (const f of l.forks) expect(Math.abs(p - f.atMeters)).toBeGreaterThanOrEqual(5);
+      for (const p of [...l.obstacles, ...l.corn].map(s => s.meters)) for (const f of l.forks) expect(Math.abs(p - f.atMeters)).toBeGreaterThanOrEqual(5);
     }
   });
 });

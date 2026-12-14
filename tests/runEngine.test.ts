@@ -70,25 +70,3 @@ describe('jumper', () => {
     expect(j.airborne).toBe(false);
   });
 });
-
-describe('jumper.progress', () => {
-  test('a terra vale 0, a metà salto 0,5, dopo l\'atterraggio torna a 0', () => {
-    const j = createJumper(600);
-    expect(j.progress).toBe(0);
-    j.press();
-    for (let i = 0; i < 3; i++) j.tick(MAX_TICK_MS);
-    expect(j.progress).toBeCloseTo(0.5, 5);
-    for (let i = 0; i < 4; i++) j.tick(MAX_TICK_MS);
-    expect(j.progress).toBe(0);
-  });
-  test('cresce sempre durante il salto', () => {
-    const j = createJumper(600);
-    j.press();
-    let prev = 0;
-    for (let i = 0; i < 5; i++) {
-      j.tick(MAX_TICK_MS);
-      expect(j.progress).toBeGreaterThan(prev);
-      prev = j.progress;
-    }
-  });
-});

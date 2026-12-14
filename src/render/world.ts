@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { otherChoice, type Choice, type Level } from '../logic/levels';
-import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, orbitPose, rigPose, type CameraRig } from './layout';
+import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, isVisibleAhead, itemZ, laneX, orbitPose, rigPose, type CameraRig } from './layout';
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
 import { THEMES, themeFor, type Obstacle, type Scenery, type Theme } from './themes';
@@ -10,14 +10,16 @@ export type World = {
   loadLevel(level: Level): void;
   setPosition(meters: number): void;
   setJumpHeight(h01: number): void;
+  /** Moves the rooster to the left or right lane (`null`: center of the road). */
+  setLane(lane: Choice | null): void;
   /** Giangallo esplode in una nuvola di penne e scintille. */
   explode(): void;
   /** Brings Giangallo back after `explode()`: clears the explosion and shows the rooster again. */
   revive(): void;
   /** Giangallo alza le ali e fa una piroetta verso il lato scelto. */
   pirouette(choice: Choice): void;
-  /** Avanzamento del salto (0..1) per aprire le ali e fare la capovolta; 0 a terra. */
-  setJumpProgress(p01: number): void;
+  /** Giangallo ruota sull'asse longitudinale (rotolata laterale) verso il lato scelto. */
+  roll(choice: Choice): void;
   setRunning(running: boolean): void;
   markDone(kind: 'corn' | 'obstacle', index: number): void;
   /** Draws the junction at `forkMeters` along the road while it is ahead (`null`: no junction, plain road). */
@@ -41,7 +43,7 @@ export type World = {
 
 export type WorldOptions = { onContextLost?: () => void };
 
-type Item = { mesh: THREE.Object3D; meters: number; done: boolean };
+type Item = { mesh: THREE.Object3D; meters: number; lane: Choice; done: boolean };
 
 const ROAD_WIDTH = 5;
 const SCENERY_SPACING = 9;
@@ -414,7 +416,6 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   let forkAtMeters: number | null = null;
   let forkOpen = false;
   let bossMode: 'hidden' | 'in' | 'out' = 'hidden';
-  let jumpProgress = 0;
   const boom = new THREE.Group();
   scene.add(boom);
   let exploded = false;
@@ -423,7 +424,9 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   let pieces: THREE.Object3D[] = [];
   let fireball: THREE.Mesh | null = null;
   let smoke: THREE.Mesh[] = [];
-  let pirouetteState: { choice: Choice; startMs: number } | null = null;
+  let pirouetteState: { choice: Choice; startMs: number; roll: boolean } | null = null;
+  // lateral move of the rooster: eased over the same time as the hop, so move and roll are one motion
+  let laneMove = { from: 0, to: 0, startMs: 0 };
 
   let items: { corn: Item[]; obstacle: Item[] } = { corn: [], obstacle: [] };
   let position = 0;
@@ -515,11 +518,11 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   const layout = () => {
     placeJunction();
     for (const it of items.corn) {
-      it.mesh.position.set(0, 0.95, itemZ(it.meters, position));
+      it.mesh.position.set(laneX(it.lane), 0.95, itemZ(it.meters, position));
       it.mesh.visible = !it.done && isVisibleAhead(it.meters, position);
     }
     for (const it of items.obstacle) {
-      it.mesh.position.set(0, 0.4, itemZ(it.meters, position));
+      it.mesh.position.set(laneX(it.lane), 0.4, itemZ(it.meters, position));
       it.mesh.visible = !it.done && isVisibleAhead(it.meters, position);
     }
     const sBase = Math.floor(position / STRIPE_SPACING);
@@ -557,15 +560,15 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     loadLevel(level: Level) {
       applyTheme(themeFor(level.id));
       clearItems();
-      items.corn = level.corn.map(m => {
+      items.corn = level.corn.map(({ meters, lane }) => {
         const mesh = makeCorn();
         scene.add(mesh);
-        return { mesh, meters: m, done: false };
+        return { mesh, meters, lane, done: false };
       });
-      items.obstacle = level.obstacles.map(m => {
+      items.obstacle = level.obstacles.map(({ meters, lane }) => {
         const mesh = makeObstacle();
         scene.add(mesh);
-        return { mesh, meters: m, done: false };
+        return { mesh, meters, lane, done: false };
       });
       position = 0;
       layout();
@@ -576,6 +579,9 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     },
     setJumpHeight(h01: number) {
       rooster.position.y = h01 * 1.6;
+    },
+    setLane(lane: Choice | null) {
+      laneMove = { from: rooster.position.x, to: laneX(lane), startMs: lastTime };
     },
     explode() {
       if (exploded) return;
@@ -614,10 +620,10 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       rooster.position.y = 0;
     },
     pirouette(choice: Choice) {
-      pirouetteState = { choice, startMs: lastTime };
+      pirouetteState = { choice, startMs: lastTime, roll: false };
     },
-    setJumpProgress(p01: number) {
-      jumpProgress = p01;
+    roll(choice: Choice) {
+      pirouetteState = { choice, startMs: lastTime, roll: true };
     },
     setRunning(r: boolean) {
       running = r;
@@ -667,13 +673,20 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     render(timeMs: number) {
       const dt = Math.min(Math.max(timeMs - lastTime, 0), 100);
       lastTime = timeMs;
-      let pirouette = { spin: 0, wingsUp: 0 };
+      let pirouette: { spin: number; wingsUp: number; roll?: number } = { spin: 0, wingsUp: 0 };
       if (pirouetteState) {
         const p = (timeMs - pirouetteState.startMs) / PIROUETTE_MS;
         if (p >= 1) pirouetteState = null;
-        else pirouette = pirouettePose(p, pirouetteState.choice);
+        else {
+          const pose = pirouettePose(p, pirouetteState.choice);
+          pirouette = pirouetteState.roll ? { spin: 0, wingsUp: pose.wingsUp, roll: pose.spin } : pose;
+        }
       }
-      animateRooster(rooster, timeMs, running && rooster.position.y === 0, jumpProgress, pirouette);
+      if (!exploded) {
+        const k = Math.min(1, Math.max(0, (timeMs - laneMove.startMs) / PIROUETTE_MS));
+        rooster.position.x = laneMove.from + (laneMove.to - laneMove.from) * k * k * (3 - 2 * k);
+      }
+      animateRooster(rooster, timeMs, running && rooster.position.y === 0, pirouette);
       for (const it of items.corn) it.mesh.rotation.y = timeMs * 0.003;
       if (theme?.falling) {
         const rising = theme.rising;

@@ -19,6 +19,14 @@ export function branchDirection(choice: Choice): -1 | 1 {
   return choice === 'left' ? -1 : 1;
 }
 
+/** Distance of the left and right lanes from the center of the road, in meters. */
+export const LANE_X = 1.2;
+
+/** Sideways position of a lane (`null`: the center of the road, used at forks). */
+export function laneX(lane: Choice | null): number {
+  return lane === null ? 0 : branchDirection(lane) * LANE_X;
+}
+
 /** Angolo di apertura dei due rami, in radianti. */
 export const BRANCH_ANGLE = 0.3;
 

@@ -2,14 +2,17 @@ export type Choice = 'left' | 'right';
 
 export type Fork = { atMeters: number; good: Choice; timeLimitMs: number };
 
+/** An obstacle or a corn kernel: where it lies along the road and in which lane (left or right). */
+export type Spot = { meters: number; lane: Choice };
+
 export type Level = {
   id: number;
   lengthMeters: number;
   /** Running speed of the rooster in this level, in meters per second. */
   speedMps: number;
   forks: Fork[];
-  obstacles: number[];
-  corn: number[];
+  obstacles: Spot[];
+  corn: Spot[];
   boss: Fork[];
 };
 
@@ -32,13 +35,15 @@ function makeLevel(id: number, lengthMeters: number, forkCount: number, timeLimi
     timeLimitMs,
   }));
   const farFromForks = (p: number) => forks.every(f => Math.abs(p - f.atMeters) >= MIN_GAP_FROM_FORK);
-  const obstacles = evenly(37, lengthMeters - 10, 53 - id * 3).filter(farFromForks);
-  const corn = evenly(11, lengthMeters - 10, 17).filter(farFromForks);
   const boss: Fork[] = [0, 1, 2].map(i => ({
     atMeters: lengthMeters + 10 * (i + 1),
     good: randomSide(rand),
     timeLimitMs,
   }));
+  const spots = (start: number, step: number): Spot[] =>
+    evenly(start, lengthMeters - 10, step).filter(farFromForks).map(meters => ({ meters, lane: randomSide(rand) }));
+  const obstacles = spots(37, 53 - id * 3);
+  const corn = spots(11, 17);
   return { id, lengthMeters, speedMps, forks, obstacles, corn, boss };
 }
 

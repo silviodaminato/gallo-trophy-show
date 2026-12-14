@@ -52,8 +52,6 @@ export type Jumper = {
   readonly airborne: boolean;
   /** Altezza del salto da 0 (a terra) a 1 (apice). */
   readonly height: number;
-  /** Avanzamento del salto da 0 (stacco) a 1 (atterraggio); 0 a terra. */
-  readonly progress: number;
 };
 
 export function createJumper(durationMs = 600): Jumper {
@@ -78,9 +76,6 @@ export function createJumper(durationMs = 600): Jumper {
     },
     get height() {
       return airborne ? Math.sin((elapsed / durationMs) * Math.PI) : 0;
-    },
-    get progress() {
-      return airborne ? elapsed / durationMs : 0;
     },
   };
 }
