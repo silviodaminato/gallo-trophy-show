@@ -180,7 +180,6 @@ export function startPlay(opts: PlayOptions): () => void {
     phase = 'end';
     gate.close();
     world.setRunning(false);
-    hud.showForkLabels(false);
     synth.play('boom');
     world.explode(); // Giangallo esplode
     if (state.over) {
@@ -229,7 +228,6 @@ export function startPlay(opts: PlayOptions): () => void {
     round = createForkRound(fork, onForkResolved);
     world.announceFork(position);
     world.showFork(fork.good);
-    hud.showForkLabels(true);
     gate.open(c => round?.choose(c));
   };
 
@@ -244,7 +242,6 @@ export function startPlay(opts: PlayOptions): () => void {
   function onForkResolved(o: ForkOutcome): void {
     gate.close();
     round = null;
-    hud.showForkLabels(false);
     world.hideFork();
     if (o.choice) world.pirouette(o.choice);
     if (o.result === 'good') {
@@ -281,7 +278,6 @@ export function startPlay(opts: PlayOptions): () => void {
     gate.close();
     world.setRunning(false);
     synth.play('win');
-    world.moveBossAway();
     state = nextLevel(addScore(state, 500));
     refreshHud();
     hud.flash('GALLINA SALVA!', 1500);

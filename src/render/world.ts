@@ -4,7 +4,7 @@ import { BRANCH_ANGLE, GAME_CAMERA, branchDirection, branchPoint, foxApproach, i
 import { createExplosion, explosionDone, makeRand, stepParticles, type Particle } from './explosion';
 import { PIROUETTE_MS, pirouettePose } from './pirouette';
 import { THEMES, themeFor, type Obstacle, type Scenery, type Theme } from './themes';
-import { COLORS, animateRooster, createFox, createHen, createRooster, featherPiece, flat, smooth } from './rooster';
+import { COLORS, animateFox, animateRooster, createFox, createHen, createRooster, featherPiece, flat, smooth } from './rooster';
 
 export type World = {
   loadLevel(level: Level): void;
@@ -31,7 +31,6 @@ export type World = {
   hideFork(): void;
   showBoss(): void;
   hideBoss(): void;
-  moveBossAway(): void;
   /** Giro di presentazione attorno al gallo: `t` da 0 a 1; `null` torna alla visuale di gioco. */
   setCameraOrbit(t: number | null): void;
   /** Telecamera libera (A/D/W/S) durante la partita. */
@@ -403,19 +402,15 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
   trapFox.visible = false;
   scene.add(trapFox);
 
-  const fox = createFox();
   const hen = createHen();
-  fox.scale.setScalar(1.9);
   hen.scale.setScalar(1.7);
-  fox.position.set(40, 0, -18);
   hen.position.set(2.6, 0, -22);
   hen.visible = false;
-  fox.visible = false;
-  scene.add(fox, hen);
+  scene.add(hen);
   let wrongSide: Choice = 'left';
   let forkAtMeters: number | null = null;
   let forkOpen = false;
-  let bossMode: 'hidden' | 'in' | 'out' = 'hidden';
+  let bossShown = false;
   const boom = new THREE.Group();
   scene.add(boom);
   let exploded = false;
@@ -438,10 +433,52 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     items = { corn: [], obstacle: [] };
   };
 
+  // a corn cob: a tapered core covered in rows of staggered kernels (two alternating yellows), wrapped in green husk leaves
+  const COB_LEN = 0.9;
+  const COB_ROWS = 9;
+  const COB_AROUND = 8;
+  const cobRadius = (t: number) => 0.2 * (1 - 0.45 * t);
+  const kernelGeo = new THREE.SphereGeometry(1, 10, 8);
+  const kernelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.02 });
+  const coreGeo = new THREE.CylinderGeometry(cobRadius(1) * 0.85, cobRadius(0) * 0.85, COB_LEN, 16);
+  const coreMat = smooth(0xc98a1c);
+  const huskGeo = new THREE.ConeGeometry(0.13, 0.7, 6);
+  const huskMat = new THREE.MeshStandardMaterial({ color: COLORS.green, roughness: 0.8, side: THREE.DoubleSide });
+  const kernelColors = [new THREE.Color(0xf7cf3c), new THREE.Color(0xe9b624)];
   const makeCorn = () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 14), smooth(COLORS.yellow));
-    m.scale.y = 1.5;
-    return m;
+    const cob = new THREE.Group();
+    cob.rotation.z = 0.25;
+    cob.add(new THREE.Mesh(coreGeo, coreMat));
+    const kernels = new THREE.InstancedMesh(kernelGeo, kernelMat, COB_ROWS * COB_AROUND);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (let j = 0; j < COB_ROWS; j++) {
+      const t = (j + 0.5) / COB_ROWS;
+      const r = cobRadius(t);
+      const k = 0.085 * (1 - 0.3 * t);
+      for (let i = 0; i < COB_AROUND; i++) {
+        const a = ((i + (j % 2) * 0.5) / COB_AROUND) * Math.PI * 2;
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a);
+        m.compose(new THREE.Vector3(Math.cos(a) * r, (t - 0.5) * COB_LEN, Math.sin(a) * r), q, new THREE.Vector3(k * 0.8, k * 1.05, k));
+        kernels.setMatrixAt(j * COB_AROUND + i, m);
+        kernels.setColorAt(j * COB_AROUND + i, kernelColors[(i + j) % 2]);
+      }
+    }
+    cob.add(kernels);
+    for (let i = 0; i < 4; i++) {
+      const pivot = new THREE.Group();
+      pivot.position.y = -COB_LEN / 2;
+      pivot.rotation.y = (i / 4) * Math.PI * 2 + 0.4;
+      const leaf = new THREE.Mesh(huskGeo, huskMat);
+      leaf.position.set(0.1, 0.3, 0);
+      leaf.rotation.z = -0.3;
+      leaf.scale.set(0.4, 1, 1.3);
+      pivot.add(leaf);
+      cob.add(pivot);
+    }
+    const holder = new THREE.Group();
+    holder.add(cob);
+    return holder;
   };
   let theme: Theme | null = null;
   let obstacleKind: Obstacle = 'rock';
@@ -511,8 +548,8 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
     junctionZ = junctionShown ? -ahead : 0;
     forkGroup.visible = junctionShown;
     forkGroup.position.z = junctionZ;
-    // during the boss fight the road stays under the fox and the hen
-    setRoadFront(junctionShown && bossMode === 'hidden' ? junctionZ : ROAD_BACK_Z - ROAD_LENGTH);
+    // during the boss fight the road stays under the hen
+    setRoadFront(junctionShown && !bossShown ? junctionZ : ROAD_BACK_Z - ROAD_LENGTH);
   };
 
   const layout = () => {
@@ -649,20 +686,14 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
       trapFox.visible = false;
     },
     showBoss() {
-      fox.visible = true;
       hen.visible = true;
-      fox.position.x = 40;
-      bossMode = 'in';
+      bossShown = true;
       layout();
     },
     hideBoss() {
-      fox.visible = false;
       hen.visible = false;
-      bossMode = 'hidden';
+      bossShown = false;
       layout();
-    },
-    moveBossAway() {
-      bossMode = 'out';
     },
     setCameraRig(rig: CameraRig) {
       placeCamera(rigPose(rig));
@@ -702,9 +733,10 @@ export function createWorld(container: HTMLElement, options: WorldOptions = {}):
         (volcano.glow.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.08 * pulse;
         lavaTex.offset.y = position / LAVA_TILE_METERS;
       }
-      if (bossMode === 'in') fox.position.x += (-1.8 - fox.position.x) * Math.min(1, dt * 0.004);
-      if (bossMode === 'out') fox.position.x += (-45 - fox.position.x) * Math.min(1, dt * 0.004);
-      if (forkOpen) trapFox.position.y = Math.abs(Math.sin(timeMs * 0.02)) * 0.15;
+      if (forkOpen) {
+        trapFox.position.y = Math.abs(Math.sin(timeMs * 0.02)) * 0.15;
+        animateFox(trapFox, timeMs);
+      }
       if (hen.visible) hen.position.y = Math.abs(Math.sin(timeMs * 0.006)) * 0.25;
       let shakeX = 0;
       let shakeY = 0;

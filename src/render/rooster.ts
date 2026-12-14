@@ -439,13 +439,28 @@ export function createFox(): THREE.Group {
   const tip = ellipsoid(COLORS.cream, 0.16, 0.16, 0.2);
   tip.position.set(0, 0.85, -1.5);
   g.add(trunk, head, snout, nose, earL, earR, eyeL, eyeR, tail, tip);
+  // each leg hangs from a hip pivot so it can swing when the fox runs: front pair, then rear pair
+  const legs: THREE.Group[] = [];
   for (const [x, z] of [[-0.25, 0.4], [0.25, 0.4], [-0.25, -0.4], [0.25, -0.4]]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.5, z);
     const leg = cylinder(COLORS.dark, 0.07, 0.5);
-    leg.position.set(x, 0.25, z);
-    g.add(leg);
+    leg.position.y = -0.25;
+    pivot.add(leg);
+    g.add(pivot);
+    legs.push(pivot);
   }
+  g.userData = { legs };
   g.scale.setScalar(1.5);
   return g;
+}
+
+/** Gallop: the front legs swing together, opposite to the rear legs. */
+export function animateFox(g: THREE.Group, timeMs: number): void {
+  const { legs } = g.userData as { legs: THREE.Group[] };
+  const swing = Math.sin(timeMs * 0.02) * 1.0;
+  legs[0].rotation.x = legs[1].rotation.x = swing;
+  legs[2].rotation.x = legs[3].rotation.x = -swing;
 }
 
 /** La gallina da salvare, rivolta verso la telecamera (+z). */

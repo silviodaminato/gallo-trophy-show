@@ -2,7 +2,6 @@ export type Hud = {
   setScore(n: number): void;
   setLevel(n: number): void;
   setLives(n: number): void;
-  showForkLabels(show: boolean): void;
   flash(text: string, ms?: number): void;
   dispose(): void;
 };
@@ -37,8 +36,8 @@ export function createHud(container: HTMLElement): Hud {
   const score = el('div', `${TEXT}position:absolute;right:3.2%;top:3.4%;font-size:clamp(14px,2.6vmin,24px);`, root, 'score');
   const eggsBox = el('div', 'position:absolute;right:3.2%;top:3.4%;margin-top:clamp(24px,4.2vmin,40px);display:flex;gap:6px;', root, 'eggs');
 
-  // fork choice: two big arrows, one on each side
-  const hint = el('div', 'position:absolute;left:0;right:0;top:0;bottom:0;display:none;', root, 'hint');
+  // always visible: two big arrows, one on each side (lane change and fork choice)
+  const hint = el('div', 'position:absolute;left:0;right:0;top:0;bottom:0;', root, 'hint');
   for (const side of ['left', 'right'] as const) {
     const arrow = el('div', `position:absolute;${side}:5%;bottom:16%;width:clamp(64px,16vmin,130px);height:clamp(64px,16vmin,130px);`, hint, `arrow-${side}`);
     const points = side === 'left' ? '70,10 20,50 70,90 70,65 92,65 92,35 70,35' : '30,10 80,50 30,90 30,65 8,65 8,35 30,35';
@@ -67,9 +66,6 @@ export function createHud(container: HTMLElement): Hud {
         e.style.opacity = i < n ? '1' : '0.25';
         e.style.background = i < n ? '#f8e099' : '#d8b86a';
       });
-    },
-    showForkLabels(show) {
-      hint.style.display = show ? 'block' : 'none';
     },
     flash(text, ms = 700) {
       banner.textContent = text;
